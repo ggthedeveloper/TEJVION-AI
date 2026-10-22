@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "TEJVION - Calm, privacy-first personal AI assistant (Phase 1 Foundation)",
+  "description": "TEJVION - Futuristic, privacy-first personal AI assistant with holographic command deck & natural voice engine",
   "workspaces": [
     "shared",
     "server",

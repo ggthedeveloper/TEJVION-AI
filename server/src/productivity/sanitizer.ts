@@ -54,7 +54,39 @@ export function validateDateString(date: unknown): ValidationResult<string> {
 }
 
 /**
- * Validates an ISO 8601 timestamp string.
+ * Strict regex for extended ISO 8601 timestamps:
+ * Requires YYYY-MM-DDTHH:mm:ss, optional fractional seconds (.sss),
+ * and required timezone designator (Z/z or [+-]HH:mm or [+-]HHmm or [+-]HH).
+ */
+const ISO_8601_TIMESTAMP_REGEX =
+  /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(?:([Zz])|([+-])(\d{2})(?::?(\d{2}))?)$/;
+
+function getDaysInCalendarMonth(year: number, month: number): number {
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  switch (month) {
+    case 1:
+    case 3:
+    case 5:
+    case 7:
+    case 8:
+    case 10:
+    case 12:
+      return 31;
+    case 4:
+    case 6:
+    case 9:
+    case 11:
+      return 30;
+    case 2:
+      return isLeap ? 29 : 28;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Validates an ISO 8601 timestamp string with strict format, calendar, time, and timezone checks.
+ * Normalizes to canonical ISO 8601 UTC representation (e.g. 2026-10-20T14:30:00.000Z).
  */
 export function validateTimestampString(timestamp: unknown): ValidationResult<string> {
   if (typeof timestamp !== "string") {
@@ -64,11 +96,90 @@ export function validateTimestampString(timestamp: unknown): ValidationResult<st
   if (trimmed.length === 0 || trimmed.length > 50) {
     return { allowed: false, reason: "Invalid timestamp length." };
   }
-  const parsed = Date.parse(trimmed);
-  if (Number.isNaN(parsed)) {
-    return { allowed: false, reason: "Invalid timestamp format: must parse as valid ISO date." };
+
+  const match = ISO_8601_TIMESTAMP_REGEX.exec(trimmed);
+  if (!match) {
+    return {
+      allowed: false,
+      reason:
+        "Timestamp must strictly match ISO 8601 format with timezone (e.g., YYYY-MM-DDTHH:mm:ssZ or YYYY-MM-DDTHH:mm:ss+HH:mm). Ambiguous dates and local timestamps are not permitted.",
+    };
   }
-  return { allowed: true, data: new Date(parsed).toISOString() };
+
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const day = parseInt(match[3], 10);
+  const hour = parseInt(match[4], 10);
+  const minute = parseInt(match[5], 10);
+  const second = parseInt(match[6], 10);
+  const fracStr = match[7];
+  const isUtcZ = Boolean(match[8]);
+  const offsetSign = match[9];
+  const offsetHourStr = match[10];
+  const offsetMinStr = match[11];
+
+  // Calendar validation
+  if (year < 1000 || year > 9999) {
+    return { allowed: false, reason: "Invalid year: must be a 4-digit year." };
+  }
+  if (month < 1 || month > 12) {
+    return { allowed: false, reason: "Invalid month in timestamp: must be between 01 and 12." };
+  }
+
+  const daysInMonth = getDaysInCalendarMonth(year, month);
+  if (day < 1 || day > daysInMonth) {
+    return {
+      allowed: false,
+      reason: `Invalid day ${day} for month ${month} in year ${year}: must be between 01 and ${daysInMonth}.`,
+    };
+  }
+
+  // Time component validation
+  if (hour < 0 || hour > 23) {
+    return { allowed: false, reason: "Invalid hour in timestamp: must be between 00 and 23." };
+  }
+  if (minute < 0 || minute > 59) {
+    return { allowed: false, reason: "Invalid minute in timestamp: must be between 00 and 59." };
+  }
+  if (second < 0 || second > 59) {
+    return { allowed: false, reason: "Invalid second in timestamp: must be between 00 and 59." };
+  }
+
+  // Timezone offset validation
+  let offsetMs = 0;
+  if (!isUtcZ) {
+    const offsetHour = parseInt(offsetHourStr, 10);
+    const offsetMin = offsetMinStr !== undefined ? parseInt(offsetMinStr, 10) : 0;
+
+    if (offsetHour < 0 || offsetHour > 23) {
+      return { allowed: false, reason: "Invalid timezone offset hour: must be between 00 and 23." };
+    }
+    if (offsetMin < 0 || offsetMin > 59) {
+      return { allowed: false, reason: "Invalid timezone offset minute: must be between 00 and 59." };
+    }
+    // Standard UTC offsets range between -12:00 and +14:00. Reject offsets outside this range.
+    const totalOffsetMinutes = offsetHour * 60 + offsetMin;
+    if (offsetSign === "+") {
+      if (totalOffsetMinutes > 14 * 60) {
+        return { allowed: false, reason: "Invalid timezone offset: exceeds maximum UTC offset (+14:00)." };
+      }
+    } else if (offsetSign === "-") {
+      if (totalOffsetMinutes > 12 * 60) {
+        return { allowed: false, reason: "Invalid timezone offset: exceeds minimum UTC offset (-12:00)." };
+      }
+    }
+
+    offsetMs = totalOffsetMinutes * 60 * 1000 * (offsetSign === "-" ? -1 : 1);
+  }
+
+  const ms = fracStr ? Math.round(parseFloat(`0.${fracStr}`) * 1000) : 0;
+  const utcEpochMs = Date.UTC(year, month - 1, day, hour, minute, second, ms) - offsetMs;
+  const dateObj = new Date(utcEpochMs);
+  if (Number.isNaN(dateObj.getTime())) {
+    return { allowed: false, reason: "Invalid timestamp: failed to evaluate to a valid calendar date." };
+  }
+
+  return { allowed: true, data: dateObj.toISOString() };
 }
 
 /**

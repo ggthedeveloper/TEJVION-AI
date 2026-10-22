@@ -6,6 +6,8 @@ import {
   ALLOWED_DOCUMENT_EXTENSIONS,
   isPermittedDocumentFile,
   openSandboxedFileForRead,
+  readSandboxedFileDescriptor,
+  MAX_SANDBOX_FILE_SIZE,
 } from "./sandbox.js";
 import { defaultProductivityStore } from "../productivity/store.js";
 
@@ -438,17 +440,13 @@ export class ToolRegistry {
         let fileHandle: { fd: number; realPath: string; cleanup: () => void } | null = null;
         try {
           fileHandle = openSandboxedFileForRead(this.sandboxDir, docName);
-          const fstat = fs.fstatSync(fileHandle.fd);
-          if (fstat.isDirectory()) {
-            throw new Error("SECURITY_VIOLATION: Cannot read directories as document files.");
-          }
-          if (fstat.size > 64 * 1024) {
-            throw new Error("FILE_TOO_LARGE: Document exceeds maximum permitted size of 64 KB.");
-          }
-          const content = fs.readFileSync(fileHandle.fd, "utf8");
+          const { content, sizeBytes } = readSandboxedFileDescriptor(
+            fileHandle.fd,
+            MAX_SANDBOX_FILE_SIZE
+          );
           return {
             documentName: docName,
-            sizeBytes: fstat.size,
+            sizeBytes,
             content,
             isUntrustedData: true,
             notice: "Sandboxed file content is treated as untrusted data.",

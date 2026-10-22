@@ -205,11 +205,33 @@ export function resolveSandboxedPath(
   return resolvedCandidate;
 }
 
+export const MAX_SANDBOX_FILE_SIZE = 64 * 1024;
+
 /**
  * Race-minimized file opener for sandboxed file access.
- * Note: The file_assistant provider is currently disabled with status 'setup_required'.
- * This helper provides descriptor-level O_NOFOLLOW enforcement to prevent check-then-open
- * TOCTOU symlink races if file access is enabled in future phases.
+ * Note: The file_assistant provider is currently disabled with status 'setup_required'
+ * until authorized documents are explicitly configured.
+ *
+ * Security architecture & platform guarantees:
+ * - O_NOFOLLOW: On POSIX platforms, prevents the final path component from being a symbolic
+ *   link at kernel open() time. NOTE: O_NOFOLLOW protects ONLY the final component, NOT
+ *   intermediate directory path components.
+ * - O_NONBLOCK: On POSIX platforms, prevents open() from hanging indefinitely if the target
+ *   is a FIFO (named pipe) or special character device lacking an active writer.
+ * - Non-regular file rejection: Immediately after open, fstatSync() verifies that the target
+ *   is a regular file (rejecting FIFOs, sockets, pipes, devices, and directories without blocking).
+ * - Intermediate path component symlink defense: Before open, all intermediate directory
+ *   components are verified with lstatSync to confirm none are symbolic links.
+ * - Post-open descriptor verification: After open, fstatSync is compared with statSync of the
+ *   canonical filesystem realpath (verifying matching device and inode) and confirming the
+ *   open target stays strictly confined within the canonical sandbox root. Any concurrent swap
+ *   or intermediate directory alteration triggers an immediate fail-closed error and descriptor closure.
+ * - Platform limitation: Fully atomic intermediate path resolution across symlinks without TOCTOU
+ *   cannot be guaranteed in portable user-space Node.js across all operating systems (native
+ *   OS support requires Linux 5.6+ openat2(RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS) or FreeBSD
+ *   O_RESOLVE_BENEATH). Therefore, TEJVION combines: (1) strict filename allowlist pattern
+ *   (^[a-zA-Z0-9_.-]+$), (2) pre-open component lstat inspection, (3) O_NOFOLLOW | O_NONBLOCK leaf open,
+ *   (4) post-open inode/dev matching against canonical sandbox containment, and (5) fail-closed descriptor cleanup.
  */
 export function openSandboxedFileForRead(
   allowedRootDir: string,
@@ -217,19 +239,63 @@ export function openSandboxedFileForRead(
 ): { fd: number; realPath: string; cleanup: () => void } {
   const verifiedPath = resolveSandboxedPath(allowedRootDir, untrustedPath, { allowSymlinks: false });
 
-  // On POSIX platforms, combine O_RDONLY with O_NOFOLLOW to atomically reject symlinks at open
-  const flags =
-    process.platform !== "win32" && fs.constants.O_NOFOLLOW
-      ? fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW
-      : fs.constants.O_RDONLY;
+  // On POSIX platforms, combine O_RDONLY with O_NOFOLLOW to atomically reject symlinks on the leaf component,
+  // and O_NONBLOCK to prevent blocking on FIFOs or special devices lacking a writer.
+  let flags = fs.constants.O_RDONLY;
+  if (process.platform !== "win32") {
+    if (fs.constants.O_NOFOLLOW) {
+      flags |= fs.constants.O_NOFOLLOW;
+    }
+    if (fs.constants.O_NONBLOCK) {
+      flags |= fs.constants.O_NONBLOCK;
+    }
+  }
 
   const fd = fs.openSync(verifiedPath, flags);
 
   try {
     const fstat = fs.fstatSync(fd);
     if (!fstat.isFile()) {
-      fs.closeSync(fd);
       throw new SandboxPathError("Security violation: Target is not a regular file");
+    }
+
+    // Canonicalize sandbox root
+    const canonicalRoot = fs.existsSync(allowedRootDir)
+      ? fs.realpathSync(allowedRootDir)
+      : path.resolve(allowedRootDir);
+    const canonicalRootWithSep = canonicalRoot.endsWith(path.sep)
+      ? canonicalRoot
+      : canonicalRoot + path.sep;
+
+    // Resolve realpath of the target on filesystem at this instant
+    const realTarget = fs.realpathSync(verifiedPath);
+    if (realTarget !== canonicalRoot && !realTarget.startsWith(canonicalRootWithSep)) {
+      throw new SandboxPathError(
+        `Security violation: Target path '${realTarget}' escapes sandbox root '${canonicalRoot}'`
+      );
+    }
+
+    // Verify open descriptor identity against the resolved filesystem target (device and inode)
+    const statAfterOpen = fs.statSync(realTarget);
+    if (fstat.dev !== statAfterOpen.dev || fstat.ino !== statAfterOpen.ino) {
+      throw new SandboxPathError(
+        "Security violation: File descriptor identity mismatch (TOCTOU race detected)"
+      );
+    }
+
+    // Verify each intermediate directory component remains a non-symlink within canonicalRoot
+    const relFromRoot = path.relative(canonicalRoot, realTarget);
+    const parts = relFromRoot.split(path.sep).filter((p) => p.length > 0 && p !== ".");
+    parts.pop(); // Remove leaf file component
+    let currentDir = canonicalRoot;
+    for (const part of parts) {
+      currentDir = path.join(currentDir, part);
+      const dirLstat = fs.lstatSync(currentDir);
+      if (dirLstat.isSymbolicLink()) {
+        throw new SandboxPathError(
+          `Security violation: Symbolic link detected in intermediate directory '${part}'`
+        );
+      }
     }
 
     return {
@@ -251,4 +317,48 @@ export function openSandboxedFileForRead(
     }
     throw err;
   }
+}
+
+/**
+ * Reads data from an open sandboxed file descriptor with strict bounded memory allocation.
+ * Enforces the maximum size limit on the actual bytes read rather than relying solely
+ * on a pre-read stat, avoiding unbounded memory growth if the file grows concurrently.
+ */
+export function readSandboxedFileDescriptor(
+  fd: number,
+  maxBytes: number = MAX_SANDBOX_FILE_SIZE
+): { content: string; sizeBytes: number } {
+  const fstat = fs.fstatSync(fd);
+  if (!fstat.isFile()) {
+    throw new SandboxPathError("Security violation: Target is not a regular file");
+  }
+  if (fstat.size > maxBytes) {
+    throw new Error(
+      `FILE_TOO_LARGE: Document exceeds maximum permitted size of ${Math.round(maxBytes / 1024)} KB.`
+    );
+  }
+
+  // Bounded read: Allocate buffer with exactly maxBytes + 1 bytes.
+  // If bytes read exceeds maxBytes, immediately throw without converting to string.
+  const buffer = Buffer.alloc(maxBytes + 1);
+  let totalBytesRead = 0;
+
+  while (totalBytesRead <= maxBytes) {
+    const bytesToRead = maxBytes + 1 - totalBytesRead;
+    const bytesRead = fs.readSync(fd, buffer, totalBytesRead, bytesToRead, totalBytesRead);
+    if (bytesRead === 0) {
+      break; // End of file
+    }
+    totalBytesRead += bytesRead;
+    if (totalBytesRead > maxBytes) {
+      throw new Error(
+        `FILE_TOO_LARGE: Document exceeds maximum permitted size of ${Math.round(maxBytes / 1024)} KB.`
+      );
+    }
+  }
+
+  return {
+    content: buffer.subarray(0, totalBytesRead).toString("utf8"),
+    sizeBytes: totalBytesRead,
+  };
 }
