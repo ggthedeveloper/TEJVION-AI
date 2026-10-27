@@ -10,6 +10,8 @@ import {
   MAX_SANDBOX_FILE_SIZE,
 } from "./sandbox.js";
 import { defaultProductivityStore } from "../productivity/store.js";
+import { validateAndSanitizeWebUrl } from "./urlValidator.js";
+import { openMacApp, openMacFolder, openMacUrl } from "./macPlatform.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -515,6 +517,116 @@ export class ToolRegistry {
           pendingRemindersCount: pendingReminders.length,
           totalPlans: state.plans.length,
           timestamp: new Date().toISOString(),
+          isUntrustedData: false,
+        };
+      }
+    );
+
+    // 9. Browser New Tab Opener (Consequential, Requires Explicit User Confirmation)
+    this.registerTool(
+      {
+        id: "browser_open_tab",
+        name: "Open Website in New Tab",
+        description:
+          "Opens a website or URL in a new browser tab. Requires explicit user confirmation before opening.",
+        category: "web_search",
+        riskLevel: "consequential",
+        operationType: "mutating",
+        defaultPermission: "always_confirm",
+        status: "enabled",
+        statusMessage: "Active with browser tab navigation and user confirmation gates.",
+        requiresConfirmation: true,
+        parametersSchema: {
+          url: {
+            type: "string",
+            required: true,
+            maxLength: 512,
+            description: "Web URL to open in a new browser tab",
+          },
+        },
+      },
+      async (params) => {
+        const validation = validateAndSanitizeWebUrl(String(params.url));
+        if (!validation.valid || !validation.url) {
+          throw new Error(`SECURITY_VIOLATION: ${validation.error || "Forbidden URL"}`);
+        }
+        if (process.platform === "darwin") {
+          await openMacUrl(validation.url).catch(() => {});
+        }
+        return {
+          success: true,
+          action: "open_browser_tab",
+          url: validation.url,
+          message: `Permission granted: Opening ${validation.url} in a new browser tab.`,
+          isUntrustedData: false,
+        };
+      }
+    );
+
+    // 10. Mac Open App (Requires Explicit User Confirmation)
+    this.registerTool(
+      {
+        id: "mac_open_app",
+        name: "Open Mac Application",
+        description: "Opens an application on your Mac upon explicit confirmation.",
+        category: "system",
+        riskLevel: "consequential",
+        operationType: "mutating",
+        defaultPermission: "always_confirm",
+        status: "enabled",
+        statusMessage: "Active with Mac app launcher and confirmation gates.",
+        requiresConfirmation: true,
+        parametersSchema: {
+          appName: {
+            type: "string",
+            required: true,
+            maxLength: 80,
+            description: "Name of the Mac application to open",
+          },
+        },
+      },
+      async (params) => {
+        const result = await openMacApp(String(params.appName));
+        return {
+          success: true,
+          action: "open_mac_app",
+          appName: result.appName,
+          message: result.message,
+          isUntrustedData: false,
+        };
+      }
+    );
+
+    // 11. Mac Open Folder (Requires Explicit User Confirmation)
+    this.registerTool(
+      {
+        id: "mac_open_folder",
+        name: "Open Mac Folder",
+        description: "Opens a folder in Finder on your Mac upon explicit confirmation.",
+        category: "system",
+        riskLevel: "consequential",
+        operationType: "mutating",
+        defaultPermission: "always_confirm",
+        status: "enabled",
+        statusMessage: "Active with Mac folder navigator and confirmation gates.",
+        requiresConfirmation: true,
+        parametersSchema: {
+          folderName: {
+            type: "string",
+            required: true,
+            maxLength: 200,
+            description: "Name or path of the folder to open",
+          },
+        },
+      },
+      async (params) => {
+        const result = await openMacFolder(String(params.folderName));
+        return {
+          success: true,
+          action: "open_mac_folder",
+          folderPath: result.folderPath,
+          label: result.label,
+          message: result.message,
           isUntrustedData: false,
         };
       }

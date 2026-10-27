@@ -8,6 +8,7 @@ import { memoryRouter } from "./routes/memory.js";
 import { productivityRouter } from "./routes/productivity.js";
 import { integrationsRouter } from "./routes/integrations.js";
 import { automationsRouter } from "./routes/automations.js";
+import { aiRouter } from "./routes/ai.js";
 
 /**
  * Dedicated error class for CORS rejections to distinguish policy rejections
@@ -34,6 +35,11 @@ export function createApp(
   setupRoutes?: (app: Express) => void
 ): Express {
   const app = express();
+  app.locals.tejvionConfig = config;
+  app.locals.aiSecrets = {
+    openaiApiKey: process.env.OPENAI_API_KEY?.trim() ?? "",
+    geminiApiKey: process.env.GEMINI_API_KEY?.trim() ?? "",
+  };
 
   // Security Hardening: Disable Express fingerprinting
   app.disable("x-powered-by");
@@ -121,6 +127,7 @@ export function createApp(
 
   // Mount Safe Automation Workflow Router (Phase 6)
   app.use("/api/automations", automationsRouter);
+  app.use("/api/ai", aiRouter);
 
   // Invoke optional custom route setup before 404 and error handlers
   if (setupRoutes) {
