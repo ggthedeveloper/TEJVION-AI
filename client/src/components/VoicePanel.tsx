@@ -21,6 +21,7 @@ import {
   findBestVoiceForProfile,
   getVoiceFallbackInfo,
 } from "../voice/speechSynthesis.js";
+import { MicIcon, VolumeIcon, StopIcon, SettingsIcon } from "./Icons.js";
 
 export function VoicePanel() {
   const [settings, setSettings] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
@@ -360,7 +361,7 @@ export function VoicePanel() {
             disabled={!recognitionSupported || !settings.voiceInputEnabled}
             aria-label="Start voice input"
           >
-            <span className="mic-icon" aria-hidden="true">🎙</span>
+            <MicIcon size={16} style={{ display: "inline-block", marginRight: "6px", verticalAlign: "middle" }} aria-hidden="true" />
             <span>Click to Speak</span>
           </button>
         ) : (
@@ -456,7 +457,8 @@ export function VoicePanel() {
                 disabled={!synthesisSupported || !settings.speechOutputEnabled || !transcript.trim()}
                 aria-label="Play transcript text using speech synthesis"
               >
-                <span>🔊 Speak Text</span>
+                <VolumeIcon size={14} style={{ display: "inline-block", marginRight: "4px", verticalAlign: "middle" }} />
+                <span>Speak Text</span>
               </button>
             ) : (
               <div className="tts-active-controls">
@@ -491,7 +493,8 @@ export function VoicePanel() {
       {/* Voice Settings & Privacy Options */}
       <details className="voice-settings-accordion">
         <summary className="voice-settings-summary">
-          <span>⚙️ Voice Settings & Privacy Controls (MCU Profiles)</span>
+          <SettingsIcon size={14} style={{ display: "inline-block", marginRight: "6px", verticalAlign: "middle" }} />
+          <span>Voice Settings & Privacy Controls (MCU Profiles)</span>
         </summary>
 
         <div className="voice-settings-body">
@@ -513,7 +516,17 @@ export function VoicePanel() {
                     : `Preview ${currentProfile.label} voice`
                 }
               >
-                <span>{isPreviewSpeaking ? "⏹ Stop Preview" : "🔊 Preview Profile"}</span>
+                {isPreviewSpeaking ? (
+                  <>
+                    <StopIcon size={12} style={{ display: "inline-block", marginRight: "4px", verticalAlign: "middle" }} />
+                    <span>Stop Preview</span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeIcon size={12} style={{ display: "inline-block", marginRight: "4px", verticalAlign: "middle" }} />
+                    <span>Preview Profile</span>
+                  </>
+                )}
               </button>
             </div>
 

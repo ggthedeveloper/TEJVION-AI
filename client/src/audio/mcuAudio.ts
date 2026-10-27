@@ -107,6 +107,44 @@ class McuAudioEngine {
     osc.stop(now + 0.5);
   }
 
+  // Low-frequency resonant Arc Reactor core hum
+  public playArcCoreHum() {
+    if (!this.enabled) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const subOsc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(65.41, now); // C2
+    osc.frequency.exponentialRampToValueAtTime(130.81, now + 0.35);
+
+    subOsc.type = "sine";
+    subOsc.frequency.setValueAtTime(32.7, now); // C1 sub-bass
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(280, now);
+    filter.frequency.exponentialRampToValueAtTime(900, now + 0.3);
+
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+    osc.connect(filter);
+    subOsc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.55);
+    subOsc.start(now);
+    subOsc.stop(now + 0.55);
+  }
+
   // Tactical Reticle Target Lock Beep
   public playTargetLock() {
     if (!this.enabled) return;

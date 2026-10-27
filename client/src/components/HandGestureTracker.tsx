@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { mcuAudio } from "../audio/mcuAudio.js";
+import { HandIcon, EyeIcon } from "./Icons.js";
 
 interface HandGestureTrackerProps {
   isOpen: boolean;
@@ -125,7 +126,7 @@ export function HandGestureTracker({
               triggerGesture("Hand Swipe Right →", onSwipeRight);
             } else if (totalMotion > 800) {
               lastActionTime = now;
-              triggerGesture("👋 Wave Detected! Calling Tej...", onWakeTej);
+              triggerGesture("Wave Detected! Calling Tej...", onWakeTej);
             }
           }
         }
@@ -163,14 +164,16 @@ export function HandGestureTracker({
         {/* Header */}
         <div className="gesture-modal-header">
           <div className="header-title-flex">
-            <span className="gesture-holo-icon">🖐️</span>
+            <span className="gesture-holo-icon">
+              <HandIcon size={20} />
+            </span>
             <div>
               <h3 className="gesture-modal-title">MCU HOLOGRAPHIC GESTURE SENSOR</h3>
               <p className="gesture-modal-sub">Optical Motion & Gesture Command Engine</p>
             </div>
           </div>
           <button type="button" className="gesture-close-btn" onClick={() => { stopCamera(); onClose(); }}>
-            ✕ CLOSE
+            CLOSE
           </button>
         </div>
 
@@ -187,7 +190,9 @@ export function HandGestureTracker({
 
           {!cameraActive && (
             <div className="gesture-standby-placeholder">
-              <span className="standby-icon">👁️</span>
+              <span className="standby-icon">
+                <EyeIcon size={24} />
+              </span>
               <p className="standby-text">Camera Gesture Recognition Inactive</p>
               {cameraError && <p className="camera-err-msg">{cameraError}</p>}
               <button type="button" className="gesture-enable-cam-btn" onClick={startCamera}>
@@ -210,50 +215,50 @@ export function HandGestureTracker({
             <button
               type="button"
               className="gesture-trigger-pill"
-              onClick={() => triggerGesture("← Swipe Left", onSwipeLeft)}
+              onClick={() => triggerGesture("Swipe Left", onSwipeLeft)}
               title="Cycle to Previous Module"
             >
-              <span>← Swipe Left</span>
+              <span>Swipe Left</span>
               <span className="trigger-sub">Prev Module</span>
             </button>
 
             <button
               type="button"
               className="gesture-trigger-pill"
-              onClick={() => triggerGesture("Swipe Right →", onSwipeRight)}
+              onClick={() => triggerGesture("Swipe Right", onSwipeRight)}
               title="Cycle to Next Module"
             >
-              <span>Swipe Right →</span>
+              <span>Swipe Right</span>
               <span className="trigger-sub">Next Module</span>
             </button>
 
             <button
               type="button"
               className="gesture-trigger-pill"
-              onClick={() => triggerGesture("🖐️ Push (Zoom In)", onZoomIn)}
+              onClick={() => triggerGesture("Push (Zoom In)", onZoomIn)}
               title="Expand Arc Reactor"
             >
-              <span>🖐️ Push Forward</span>
+              <span>Push Forward</span>
               <span className="trigger-sub">Zoom In "T"</span>
             </button>
 
             <button
               type="button"
               className="gesture-trigger-pill"
-              onClick={() => triggerGesture("✊ Pull (Zoom Out)", onZoomOut)}
+              onClick={() => triggerGesture("Pull (Zoom Out)", onZoomOut)}
               title="Minimize Arc Reactor"
             >
-              <span>✊ Pull Back</span>
+              <span>Pull Back</span>
               <span className="trigger-sub">Zoom Out "T"</span>
             </button>
 
             <button
               type="button"
               className="gesture-trigger-pill highlight-wake"
-              onClick={() => triggerGesture("👋 Wave Hand", onWakeTej)}
+              onClick={() => triggerGesture("Wave Hand", onWakeTej)}
               title="Wake TEJVION Voice Engine"
             >
-              <span>👋 Wave / Call "Tej"</span>
+              <span>Wave / Call "Tej"</span>
               <span className="trigger-sub">Wake Voice AI</span>
             </button>
           </div>

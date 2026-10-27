@@ -59,6 +59,11 @@ export interface SpeechRecognitionCallbacks {
   onError: (errorMessage: string) => void;
 }
 
+export interface SpeechRecognitionOptions {
+  continuous?: boolean;
+  silenceTimeoutMs?: number;
+}
+
 /**
  * Checks whether the current browser supports native Speech Recognition.
  */
@@ -74,11 +79,27 @@ export function isSpeechRecognitionSupported(): boolean {
 export class SpeechRecognizer {
   private recognitionInstance: ISpeechRecognitionInstance | null = null;
   private isUserCanceling = false;
+  private silenceTimer: ReturnType<typeof setTimeout> | null = null;
+  private accumulatedFinalText = "";
+  private currentInterimText = "";
+  private hasDispatchedFinal = false;
+  private activeCallbacks: SpeechRecognitionCallbacks | null = null;
+
+  private clearSilenceTimer(): void {
+    if (this.silenceTimer !== null) {
+      clearTimeout(this.silenceTimer);
+      this.silenceTimer = null;
+    }
+  }
 
   /**
    * Starts a speech recognition session with explicit user initiation.
    */
-  public start(language: SpeechLanguage, callbacks: SpeechRecognitionCallbacks): void {
+  public start(
+    language: SpeechLanguage,
+    callbacks: SpeechRecognitionCallbacks,
+    options?: SpeechRecognitionOptions
+  ): void {
     if (!isSpeechRecognitionSupported()) {
       callbacks.onError(
         "Web Speech Recognition is not supported by your browser. You can type directly in the text composer below."
@@ -90,6 +111,11 @@ export class SpeechRecognizer {
     // Stop any existing session
     this.abort();
     this.isUserCanceling = false;
+    this.clearSilenceTimer();
+    this.accumulatedFinalText = "";
+    this.currentInterimText = "";
+    this.hasDispatchedFinal = false;
+    this.activeCallbacks = callbacks;
 
     const win = window as unknown as IWindowSpeech;
     const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
@@ -108,7 +134,10 @@ export class SpeechRecognizer {
       // Resolve BCP-47 language tag
       const langOption = SUPPORTED_LANGUAGES.find((l) => l.code === language);
       recognition.lang = langOption ? langOption.bcp47 : "en-US";
-      recognition.continuous = false; // Single utterance turn for privacy and accuracy
+      const isContinuous = options?.continuous ?? false;
+      const silenceTimeoutMs = options?.silenceTimeoutMs ?? 1400;
+
+      recognition.continuous = isContinuous;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
@@ -117,34 +146,101 @@ export class SpeechRecognizer {
       };
 
       recognition.onresult = (event: SpeechRecognitionEvent) => {
-        let interimTranscript = "";
-        let finalTranscript = "";
+        if (!isContinuous) {
+          let interimTranscript = "";
+          let finalTranscript = "";
 
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          for (let i = event.resultIndex; i < event.results.length; ++i) {
+            const result = event.results[i];
+            const text = result[0]?.transcript ?? "";
+            if (result.isFinal) {
+              finalTranscript += text;
+            } else {
+              interimTranscript += text;
+            }
+          }
+
+          if (interimTranscript) {
+            callbacks.onInterimResult(interimTranscript);
+          }
+
+          if (finalTranscript) {
+            this.hasDispatchedFinal = true;
+            callbacks.onFinalResult(finalTranscript);
+            callbacks.onStateChange("ready");
+          }
+          return;
+        }
+
+        // Continuous conversational speech mode:
+        // Accumulate full transcription across events and use silence detection
+        this.clearSilenceTimer();
+
+        let fullFinal = "";
+        let currentInterim = "";
+
+        for (let i = 0; i < event.results.length; ++i) {
           const result = event.results[i];
-          const text = result[0]?.transcript ?? "";
+          const text = (result[0]?.transcript ?? "").trim();
+          if (!text) continue;
+
           if (result.isFinal) {
-            finalTranscript += text;
+            fullFinal += (fullFinal ? " " : "") + text;
           } else {
-            interimTranscript += text;
+            currentInterim += (currentInterim ? " " : "") + text;
           }
         }
 
-        if (interimTranscript) {
-          callbacks.onInterimResult(interimTranscript);
-        }
+        this.accumulatedFinalText = fullFinal;
+        this.currentInterimText = currentInterim;
 
-        if (finalTranscript) {
-          callbacks.onFinalResult(finalTranscript);
-          callbacks.onStateChange("ready");
+        const liveDisplay = (fullFinal + (currentInterim ? " " + currentInterim : "")).trim();
+        if (liveDisplay) {
+          callbacks.onInterimResult(liveDisplay);
+
+          // Reset silence timer: Wait for a natural conversational pause (silenceTimeoutMs)
+          this.silenceTimer = setTimeout(() => {
+            if (this.hasDispatchedFinal) return;
+            const completeUtterance = (
+              this.accumulatedFinalText +
+              (this.currentInterimText ? " " + this.currentInterimText : "")
+            ).trim();
+            if (completeUtterance) {
+              this.hasDispatchedFinal = true;
+              callbacks.onFinalResult(completeUtterance);
+              callbacks.onStateChange("ready");
+              try {
+                this.recognitionInstance?.stop();
+              } catch {
+                // ignore
+              }
+            }
+          }, silenceTimeoutMs);
         }
       };
 
       let hasError = false;
 
       recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+        this.clearSilenceTimer();
         if (this.isUserCanceling && (event.error === "aborted" || event.error === "canceled")) {
           // Graceful user cancellation, not a failure
+          callbacks.onStateChange("idle");
+          return;
+        }
+
+        if (event.error === "no-speech") {
+          // If the user had already spoken text before silence, dispatch it
+          const completeUtterance = (
+            this.accumulatedFinalText +
+            (this.currentInterimText ? " " + this.currentInterimText : "")
+          ).trim();
+          if (completeUtterance && !this.hasDispatchedFinal) {
+            this.hasDispatchedFinal = true;
+            callbacks.onFinalResult(completeUtterance);
+            callbacks.onStateChange("ready");
+            return;
+          }
           callbacks.onStateChange("idle");
           return;
         }
@@ -156,7 +252,23 @@ export class SpeechRecognizer {
       };
 
       recognition.onend = () => {
+        this.clearSilenceTimer();
         this.recognitionInstance = null;
+
+        // If turn ended but uncommitted speech exists, commit it now
+        if (!this.isUserCanceling && !hasError && !this.hasDispatchedFinal) {
+          const completeUtterance = (
+            this.accumulatedFinalText +
+            (this.currentInterimText ? " " + this.currentInterimText : "")
+          ).trim();
+          if (completeUtterance) {
+            this.hasDispatchedFinal = true;
+            callbacks.onFinalResult(completeUtterance);
+            callbacks.onStateChange("ready");
+            return;
+          }
+        }
+
         if (!this.isUserCanceling && !hasError) {
           callbacks.onStateChange("idle");
         }
@@ -175,6 +287,18 @@ export class SpeechRecognizer {
    * Finishes recognition and processes any spoken audio captured so far.
    */
   public stop(): void {
+    this.clearSilenceTimer();
+    if (!this.hasDispatchedFinal && this.activeCallbacks) {
+      const completeUtterance = (
+        this.accumulatedFinalText +
+        (this.currentInterimText ? " " + this.currentInterimText : "")
+      ).trim();
+      if (completeUtterance) {
+        this.hasDispatchedFinal = true;
+        this.activeCallbacks.onFinalResult(completeUtterance);
+        this.activeCallbacks.onStateChange("ready");
+      }
+    }
     if (this.recognitionInstance) {
       try {
         this.recognitionInstance.stop();
@@ -189,6 +313,8 @@ export class SpeechRecognizer {
    */
   public abort(): void {
     this.isUserCanceling = true;
+    this.clearSilenceTimer();
+    this.hasDispatchedFinal = true;
     if (this.recognitionInstance) {
       try {
         this.recognitionInstance.abort();

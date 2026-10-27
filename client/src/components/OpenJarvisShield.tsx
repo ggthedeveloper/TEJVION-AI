@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { mcuAudio } from "../audio/mcuAudio.js";
 import { fetchHealth } from "../api.js";
+import { ShieldIcon, CheckIcon } from "./Icons.js";
 
 interface OpenJarvisShieldProps {
   isOpen: boolean;
@@ -21,7 +22,7 @@ export function OpenJarvisShield({
   userTitle = "Sir",
 }: OpenJarvisShieldProps) {
   const [isAuditing, setIsAuditing] = useState<boolean>(false);
-  const [auditTimestamp, setAuditTimestamp] = useState<string>("Nominal — Live Enforced");
+  const [auditTimestamp, setAuditTimestamp] = useState<string>("Nominal : Live Enforced");
   const [checks, setChecks] = useState<SecurityCheckResult[]>([
     {
       id: "sandbox",
@@ -68,7 +69,7 @@ export function OpenJarvisShield({
         }))
       );
       setAuditTimestamp(
-        `Audited at ${new Date(health.timestamp).toLocaleTimeString()} — All Gates Armed`
+        `Audited at ${new Date(health.timestamp).toLocaleTimeString()} : All Gates Armed`
       );
     } catch {
       setChecks((prev) =>
@@ -100,14 +101,16 @@ export function OpenJarvisShield({
         {/* Header */}
         <div className="security-modal-header">
           <div className="security-header-title">
-            <span className="shield-icon" aria-hidden="true">🛡️</span>
+            <span className="shield-icon" aria-hidden="true">
+              <ShieldIcon size={20} />
+            </span>
             <div>
               <h3 className="shield-title">OPENJARVIS LOCAL SECURITY & SAFETY SHIELD</h3>
               <p className="shield-sub">Local-First Defense, Sandboxed Boundaries & Zero Data Leakage</p>
             </div>
           </div>
           <button type="button" className="gesture-close-btn" onClick={onClose}>
-            ✕ CLOSE
+            CLOSE
           </button>
         </div>
 
@@ -142,9 +145,12 @@ export function OpenJarvisShield({
             <div key={c.id} className="security-check-card">
               <div className="check-status-badge">
                 {c.status === "verified" ? (
-                  <span className="badge-verified">✓ PASS</span>
+                  <span className="badge-verified">
+                    <CheckIcon size={12} style={{ display: "inline-block", marginRight: "3px" }} />
+                    PASS
+                  </span>
                 ) : (
-                  <span className="badge-warning">⚠ WARN</span>
+                  <span className="badge-warning">WARN</span>
                 )}
               </div>
               <div className="check-info">
@@ -163,7 +169,8 @@ export function OpenJarvisShield({
             onClick={runLiveAudit}
             disabled={isAuditing}
           >
-            {isAuditing ? "Auditing Local Sandbox..." : "🔒 Run Live Security Verification"}
+            <ShieldIcon size={14} style={{ display: "inline-block", marginRight: "6px", verticalAlign: "middle" }} />
+            <span>{isAuditing ? "Auditing Local Sandbox..." : "Run Live Security Verification"}</span>
           </button>
           <span className="security-motto">
             Engineered for {userTitle}: Calm, privacy-first, uncompromised.

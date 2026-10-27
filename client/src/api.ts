@@ -40,6 +40,150 @@ function getApiUrl(endpoint: string): string {
   return `http://127.0.0.1:3001${endpoint}`;
 }
 
+export interface AIStatusResponse {
+  provider: "ollama" | "openai" | "gemini";
+  status: "connected" | "disconnected";
+  reachable: boolean;
+  baseUrl: string;
+  activeModel: string;
+  availableModels: string[];
+  version: string;
+  isConfigured: boolean;
+  cloudProviders: {
+    openai: boolean;
+    gemini: boolean;
+  };
+  setupInstructions: {
+    install: string;
+    start: string;
+    pull: string;
+  } | null;
+}
+
+export async function fetchAIStatus(): Promise<AIStatusResponse> {
+  const response = await fetch(getApiUrl("/api/ai/status"), {
+    method: "GET",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to check AI status: ${response.status}`);
+  }
+  return await response.json();
+}
+
+export async function fetchAvailableModels(): Promise<string[]> {
+  try {
+    const response = await fetch(getApiUrl("/api/ai/models"), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data?.models) ? data.models : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function requestAIChat(input: {
+  provider?: "ollama" | "openai" | "gemini";
+  model?: string;
+  prompt: string;
+  userTitle?: string;
+  persona?: string;
+  history?: Array<{ sender: "user" | "agent"; text: string }>;
+}): Promise<{ text: string; provider: "ollama" | "openai" | "gemini"; model?: string }> {
+  const response = await fetch(getApiUrl("/api/ai/chat"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error || `AI request failed with status ${response.status}`);
+  return data;
+}
+
+export interface StreamCallbacks {
+  onStatus?: (status: { status: "thinking" | "streaming"; message: string }) => void;
+  onChunk?: (chunk: string) => void;
+  onDone?: (doneData: { fullText: string; provider: string; model?: string }) => void;
+  onError?: (err: Error) => void;
+}
+
+export async function streamAIChat(
+  input: {
+    provider?: "ollama" | "openai" | "gemini";
+    model?: string;
+    prompt: string;
+    userTitle?: string;
+    persona?: string;
+    history?: Array<{ sender: "user" | "agent"; text: string }>;
+  },
+  callbacks: StreamCallbacks,
+  signal?: AbortSignal
+): Promise<void> {
+  try {
+    const response = await fetch(getApiUrl("/api/ai/chat/stream"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+      signal,
+    });
+
+    if (!response.ok || !response.body) {
+      throw new Error(`Stream connection failed with status ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+    let currentEvent = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          currentEvent = "";
+          continue;
+        }
+
+        if (trimmed.startsWith("event: ")) {
+          currentEvent = trimmed.slice(7).trim();
+          continue;
+        }
+
+        if (trimmed.startsWith("data: ")) {
+          const rawData = trimmed.slice(6).trim();
+          try {
+            const data = JSON.parse(rawData);
+            if (currentEvent === "status") {
+              callbacks.onStatus?.(data);
+            } else if (currentEvent === "chunk") {
+              if (data.text) callbacks.onChunk?.(data.text);
+            } else if (currentEvent === "done") {
+              callbacks.onDone?.(data);
+            } else if (currentEvent === "error") {
+              callbacks.onError?.(new Error(data.error || "Streaming error"));
+            }
+          } catch {
+            // ignore partial JSON parse errors
+          }
+        }
+      }
+    }
+  } catch (err) {
+    if (signal?.aborted) return;
+    callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
+  }
+}
+
 /**
  * Fetches system health status from the backend API.
  */
@@ -920,5 +1064,4 @@ export async function cancelAutomation(
 
   return data;
 }
-
 

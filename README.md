@@ -86,7 +86,16 @@ A privacy-first, next-generation personal AI assistant and holographic command c
    cp .env.example .env
    ```
 
-4. Start the development server (runs both backend API and frontend Vite dev server concurrently):
+4. (Recommended) Set up local Ollama AI model:
+   ```bash
+   # Start Ollama service (if not already running)
+   ollama serve
+
+   # Pull default lightweight model
+   ollama pull qwen3:4b
+   ```
+
+5. Start the development server (runs both backend API and frontend Vite dev server concurrently):
    ```bash
    npm run dev
    ```
@@ -142,7 +151,7 @@ TEJVION/
 │   └── data/                   # Isolated local JSON data storage (git-ignored)
 ├── shared/                     # Shared TypeScript Types & Schemas
 │   └── src/                    # Shared contracts for tools, memory, productivity, and API responses
-├── tests/                      # Comprehensive Test Suite (23 test files, 289+ tests)
+├── tests/                      # Comprehensive Test Suite (37 test files, 393 tests, 100% pass)
 │   ├── client/                 # React component & voice tests
 │   ├── server/                 # API, security boundary, sandbox hardening & timestamp tests
 │   └── security/               # Secret boundary & credential leak scans

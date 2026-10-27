@@ -395,7 +395,7 @@ export function PermissionCenter() {
 
       {/* 5. Security & Privacy Disclosure */}
       <div className="voice-privacy-box">
-        <h4>Phase 3 Security & Content Boundary Disclosures</h4>
+        <h4>Security & Content Boundary Disclosures</h4>
         <p>
           • <strong>Server-Authoritative Enforcement:</strong> Permission levels, allowlists, and canonical action confirmation hashes are validated entirely on the backend server.
         </p>

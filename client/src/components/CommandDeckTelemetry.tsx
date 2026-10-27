@@ -13,7 +13,7 @@ export function CommandDeckTelemetry({
     { id: 1, title: "Review Neural Architecture Docs", done: true, time: "09:30 AM" },
     { id: 2, title: "Run Security Sandbox Verification", done: true, time: "01:15 PM" },
     { id: 3, title: "Sync Memory Preferences & Context", done: false, time: "04:45 PM" },
-    { id: 4, title: "Phase 8 Local Configuration Audit", done: true, time: "06:20 PM" },
+    { id: 4, title: "Security & Sandbox Boundary Audit", done: true, time: "06:20 PM" },
   ]);
 
   const toggleTask = (id: number) => {

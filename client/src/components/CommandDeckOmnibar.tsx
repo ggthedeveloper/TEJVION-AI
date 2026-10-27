@@ -1,10 +1,25 @@
 import React, { useState } from "react";
+import {
+  MicIcon,
+  ArrowRightIcon,
+  CodeIcon,
+  GlobeIcon,
+  TerminalIcon,
+  NotesIcon,
+  GithubIcon,
+  MusicIcon,
+  PlayIcon,
+  MailIcon,
+  PlusIcon,
+} from "./Icons.js";
 
 interface CommandDeckOmnibarProps {
   onStartVoice?: () => void;
   onSubmitPrompt?: (prompt: string) => void;
   onLaunchApp?: (appName: string) => void;
   isListening?: boolean;
+  isHandsFree?: boolean;
+  isContinuous?: boolean;
 }
 
 export function CommandDeckOmnibar({
@@ -12,6 +27,8 @@ export function CommandDeckOmnibar({
   onSubmitPrompt,
   onLaunchApp,
   isListening = false,
+  isHandsFree = false,
+  isContinuous = false,
 }: CommandDeckOmnibarProps) {
   const [prompt, setPrompt] = useState("");
 
@@ -24,15 +41,15 @@ export function CommandDeckOmnibar({
   };
 
   const apps = [
-    { id: "vscode", name: "VS Code", icon: "💻", color: "#007acc" },
-    { id: "chrome", name: "Chrome", icon: "🌐", color: "#4285f4" },
-    { id: "terminal", name: "Terminal", icon: "📟", color: "#4af626" },
-    { id: "notion", name: "Notion", icon: "📝", color: "#ffffff" },
-    { id: "github", name: "GitHub", icon: "🐙", color: "#f0f6fc" },
-    { id: "spotify", name: "Spotify", icon: "🎵", color: "#1db954" },
-    { id: "youtube", name: "YouTube", icon: "▶️", color: "#ff0000" },
-    { id: "gmail", name: "Gmail", icon: "✉️", color: "#ea4335" },
-    { id: "add", name: "Add App", icon: "➕", color: "#00f0ff" },
+    { id: "vscode", name: "VS Code", Icon: CodeIcon, color: "#38bdf8" },
+    { id: "chrome", name: "Chrome", Icon: GlobeIcon, color: "#60a5fa" },
+    { id: "terminal", name: "Terminal", Icon: TerminalIcon, color: "#4ade80" },
+    { id: "notion", name: "Notion", Icon: NotesIcon, color: "#e2e8f0" },
+    { id: "github", name: "GitHub", Icon: GithubIcon, color: "#cbd5e1" },
+    { id: "spotify", name: "Spotify", Icon: MusicIcon, color: "#22c55e" },
+    { id: "youtube", name: "YouTube", Icon: PlayIcon, color: "#f87171" },
+    { id: "gmail", name: "Gmail", Icon: MailIcon, color: "#fb923c" },
+    { id: "add", name: "Add App", Icon: PlusIcon, color: "#38bdf8" },
   ];
 
   return (
@@ -44,13 +61,26 @@ export function CommandDeckOmnibar({
         {/* Microphone Action Trigger Button */}
         <button
           type="button"
-          className={`omnibar-mic-btn ${isListening ? "listening-pulse" : ""}`}
+          className={`omnibar-mic-btn ${isListening ? "listening-pulse" : ""} ${
+            isHandsFree ? "hands-free-ready" : ""
+          } ${isContinuous ? "continuous-active" : ""}`}
           onClick={onStartVoice}
-          title={isListening ? "Listening actively..." : "Activate Voice Command"}
+          title={
+            isListening
+              ? "Listening actively... Speak your command"
+              : isHandsFree
+              ? 'Hands-Free AUTO Mode active (Say "Hey TEJ" or click to speak)'
+              : "Activate Voice Command"
+          }
           aria-label="Activate voice command"
         >
           <span className="mic-outer-ring" aria-hidden="true" />
-          <span className="mic-icon" aria-hidden="true">🎙️</span>
+          <span className="mic-icon" aria-hidden="true">
+            <MicIcon size={18} />
+          </span>
+          {isHandsFree && !isListening && (
+            <span className="mic-bolt-badge" title='Say "Hey TEJ" to activate'>⚡</span>
+          )}
         </button>
 
         {/* Omnibar Input */}
@@ -72,27 +102,34 @@ export function CommandDeckOmnibar({
           title="Send Command"
           aria-label="Submit command"
         >
-          <span className="send-arrow" aria-hidden="true">›</span>
+          <span className="send-arrow" aria-hidden="true">
+            <ArrowRightIcon size={16} />
+          </span>
         </button>
       </form>
 
       {/* QUICK LAUNCH APP DOCK */}
       <div className="deck-app-launcher-dock">
         <div className="launcher-glass-shelf">
-          {apps.map((app) => (
-            <button
-              key={app.id}
-              type="button"
-              className="launcher-dock-item"
-              onClick={() => onLaunchApp && onLaunchApp(app.name)}
-              title={app.name}
-            >
-              <div className="dock-icon-box" style={{ borderColor: `${app.color}40` }}>
-                <span className="dock-item-icon">{app.icon}</span>
-              </div>
-              <span className="dock-item-tooltip">{app.name}</span>
-            </button>
-          ))}
+          {apps.map((app) => {
+            const AppIcon = app.Icon;
+            return (
+              <button
+                key={app.id}
+                type="button"
+                className="launcher-dock-item"
+                onClick={() => onLaunchApp && onLaunchApp(app.name)}
+                title={app.name}
+              >
+                <div className="dock-icon-box" style={{ borderColor: `${app.color}33` }}>
+                  <span className="dock-item-icon" style={{ color: app.color }}>
+                    <AppIcon size={18} />
+                  </span>
+                </div>
+                <span className="dock-item-tooltip">{app.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

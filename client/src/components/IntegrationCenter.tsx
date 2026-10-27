@@ -16,6 +16,7 @@ import {
   cancelAutomation,
   confirmAction,
 } from "../api.js";
+import { ShieldIcon } from "./Icons.js";
 
 export function IntegrationCenter() {
   const [integrations, setIntegrations] = useState<IntegrationInfo[]>([]);
@@ -277,7 +278,8 @@ export function IntegrationCenter() {
                         <p>{intg.setupInstructions}</p>
                         {intg.requiresSecrets && (
                           <p className="setup-secret-warning">
-                            🔒 Server-side configuration only. Secrets must never be committed to source control or entered into browser fields.
+                            <ShieldIcon size={12} style={{ display: "inline-block", marginRight: "4px", verticalAlign: "middle" }} />
+                            Server-side configuration only. Secrets must never be committed to source control or entered into browser fields.
                           </p>
                         )}
                       </div>
@@ -373,7 +375,7 @@ export function IntegrationCenter() {
                   <ol className="steps-ol">
                     {tpl.steps.map((st, idx) => (
                       <li key={st.stepId} className="step-item">
-                        <strong>Step {idx + 1}: {st.name}</strong> — {st.description}
+                        <strong>Step {idx + 1}: {st.name}</strong> : {st.description}
                         {st.requiresConfirmation && (
                           <span className="badge badge-consequential badge-xs">Requires Confirmation</span>
                         )}
