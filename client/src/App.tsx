@@ -230,8 +230,8 @@ export function App() {
       speakNaturalResponse(text, {
         persona: voicePersona,
         userTitle,
-        rate: 0.94,
-        pitch: 0.93,
+        rate: 1.0,
+        pitch: 1.0,
         onEnd: () => {
           setAgentState("idle");
           onEnd?.();

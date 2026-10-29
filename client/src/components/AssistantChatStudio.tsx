@@ -309,7 +309,8 @@ export function AssistantChatStudio({
     speakNaturalResponse(text, {
       persona: voicePersona,
       userTitle,
-      rate: 0.95,
+      rate: 1.0,
+      pitch: 1.0,
       onEnd: () => {
         setActiveSpeechId(null);
         onStateChange?.("idle");
