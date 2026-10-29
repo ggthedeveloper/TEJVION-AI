@@ -52,6 +52,7 @@ interface AssistantChatStudioProps {
 
 const STORAGE_CHATS_KEY = "tejvion_assistant_conversations_v2";
 const STORAGE_ACTIVE_CHAT_ID = "tejvion_active_conversation_id";
+const DEFAULT_INITIAL_CHAT_ID = "conv-tactical-briefing";
 
 function getStoredConversations(): ConversationSession[] {
   try {
@@ -63,10 +64,9 @@ function getStoredConversations(): ConversationSession[] {
   } catch {
     // fallback
   }
-  const initialId = `conv-${Date.now()}`;
   return [
     {
-      id: initialId,
+      id: DEFAULT_INITIAL_CHAT_ID,
       title: "Tactical Briefing",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -190,7 +190,7 @@ export function AssistantChatStudio({
     } catch {
       // ignore
     }
-    return getStoredConversations()[0]?.id || `conv-${Date.now()}`;
+    return getStoredConversations()[0]?.id || DEFAULT_INITIAL_CHAT_ID;
   });
 
   const [inputPrompt, setInputPrompt] = useState<string>("");
@@ -474,9 +474,14 @@ export function AssistantChatStudio({
       ? rawText.slice(0, 32).trim() + (rawText.length > 32 ? "..." : "")
       : activeConversation.title;
 
+    const targetChatId =
+      conversations.find((c) => c.id === activeChatId)?.id ||
+      conversations[0]?.id ||
+      DEFAULT_INITIAL_CHAT_ID;
+
     setConversations((prev) =>
       prev.map((c) =>
-        c.id === activeChatId
+        c.id === targetChatId
           ? {
               ...c,
               title: computedTitle,
@@ -526,7 +531,7 @@ export function AssistantChatStudio({
           accumulatedContent += chunk;
           setConversations((prev) =>
             prev.map((c) =>
-              c.id === activeChatId
+              c.id === targetChatId
                 ? {
                     ...c,
                     messages: c.messages.map((m) =>
@@ -546,7 +551,7 @@ export function AssistantChatStudio({
 
           setConversations((prev) =>
             prev.map((c) =>
-              c.id === activeChatId
+              c.id === targetChatId
                 ? {
                     ...c,
                     messages: c.messages.map((m) =>
@@ -575,7 +580,7 @@ export function AssistantChatStudio({
           const errorNote = err.message || "Failed to generate AI response.";
           setConversations((prev) =>
             prev.map((c) =>
-              c.id === activeChatId
+              c.id === targetChatId
                 ? {
                     ...c,
                     messages: c.messages.map((m) =>

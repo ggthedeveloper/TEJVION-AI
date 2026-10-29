@@ -53,6 +53,7 @@ describe("Assistant Conversations & Multi-Turn Chat Studio (<AssistantChatStudio
 
   it("streams assistant response when user submits a prompt", async () => {
     vi.spyOn(api, "streamAIChat").mockImplementation(async (_input, callbacks) => {
+      await Promise.resolve();
       callbacks.onStatus?.({ status: "thinking", message: "Analyzing query..." });
       callbacks.onChunk?.("Good evening, Sir.");
       callbacks.onChunk?.(" All telemetry is nominal.");
@@ -90,6 +91,7 @@ describe("Assistant Conversations & Multi-Turn Chat Studio (<AssistantChatStudio
     });
 
     vi.spyOn(api, "streamAIChat").mockImplementation(async (_input, callbacks) => {
+      await Promise.resolve();
       callbacks.onChunk?.("Tactical matrix secure.");
       callbacks.onDone?.({
         fullText: "Tactical matrix secure.",
