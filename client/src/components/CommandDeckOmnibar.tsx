@@ -11,7 +11,9 @@ import {
   PlayIcon,
   MailIcon,
   PlusIcon,
+  CrossIcon,
 } from "./Icons.js";
+import { mcuAudio } from "../audio/mcuAudio.js";
 
 interface CommandDeckOmnibarProps {
   onStartVoice?: () => void;
@@ -35,9 +37,20 @@ export function CommandDeckOmnibar({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (prompt.trim() && onSubmitPrompt) {
+      mcuAudio.playHudChirp(2200);
       onSubmitPrompt(prompt.trim());
       setPrompt("");
     }
+  };
+
+  const handleClear = () => {
+    setPrompt("");
+    mcuAudio.playHudChirp(1400);
+  };
+
+  const handleAppClick = (appName: string) => {
+    mcuAudio.playHudChirp(1900);
+    onLaunchApp?.(appName);
   };
 
   const apps = [
@@ -93,19 +106,38 @@ export function CommandDeckOmnibar({
             onChange={(e) => setPrompt(e.target.value)}
             aria-label="Ask TEJVION AI"
           />
+          {prompt.trim().length > 0 && (
+            <button
+              type="button"
+              className="omnibar-clear-btn"
+              onClick={handleClear}
+              title="Clear input"
+              aria-label="Clear input text"
+            >
+              <CrossIcon size={13} />
+            </button>
+          )}
         </div>
 
-        {/* Action Button */}
-        <button
-          type="submit"
-          className="omnibar-send-btn"
-          title="Send Command"
-          aria-label="Submit command"
-        >
-          <span className="send-arrow" aria-hidden="true">
-            <ArrowRightIcon size={16} />
-          </span>
-        </button>
+        {/* Action Button & Shortcut Hint */}
+        <div className="omnibar-action-group">
+          {prompt.trim().length > 0 ? (
+            <button
+              type="submit"
+              className="omnibar-send-btn active"
+              title="Send Command (Enter)"
+              aria-label="Submit command"
+            >
+              <span className="send-arrow" aria-hidden="true">
+                <ArrowRightIcon size={16} />
+              </span>
+            </button>
+          ) : (
+            <span className="omnibar-shortcut-hint" aria-hidden="true">
+              <kbd className="cmd-kbd">↵</kbd>
+            </span>
+          )}
+        </div>
       </form>
 
       {/* QUICK LAUNCH APP DOCK */}
@@ -118,7 +150,7 @@ export function CommandDeckOmnibar({
                 key={app.id}
                 type="button"
                 className="launcher-dock-item"
-                onClick={() => onLaunchApp && onLaunchApp(app.name)}
+                onClick={() => handleAppClick(app.name)}
                 title={app.name}
               >
                 <div className="dock-icon-box" style={{ borderColor: `${app.color}33` }}>
