@@ -25,7 +25,6 @@ A privacy-first, next-generation personal AI assistant and holographic command c
 - **Voice Personas:** Calibrated speech synthesis profiles inspired by classic AI personalities:
   - **J.A.R.V.I.S.:** Calm, respectful, refined British tone.
   - **F.R.I.D.A.Y.:** Crisp, efficient tactical Irish assistant.
-  - **Ultron:** Resonant, robotic, mechanical synthesis.
   - **Vision:** Philosophical, steady, measured timbre.
   - **Hinglish Best-Effort:** Multilingual recognition and colloquial assistance.
 - **Opt-in & Controlled Voice:** Microphone activation is strictly point-of-use (`Click to Speak`). Transcripts are editable before submission; no continuous listening or hidden background recordings.
