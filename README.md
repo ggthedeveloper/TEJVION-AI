@@ -8,7 +8,7 @@
 
 A privacy-first, next-generation personal AI assistant and holographic command center inspired by J.A.R.V.I.S. and Vision. TEJVION combines natural voice synthesis, hand-gesture tracking, a reactive holographic HUD, a local productivity engine, and the **OpenJarvis Security Shield** with zero-telemetry local storage.
 
-![TEJVION AI Holographic Command Deck](Tejvion%20AI%20Futuristic%20Control%20Center.png)
+
 
 ---
 
