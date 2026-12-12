@@ -37,6 +37,19 @@ export function VoicePanel() {
 
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
   const synthesizerRef = useRef<SpeechSynthesizer | null>(null);
+  const hasMountedRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    try {
+      window.localStorage.setItem("tejvion_voice_language", settings.language);
+    } catch {
+      // ignore storage failures
+    }
+  }, [settings.language]);
 
   const recognitionSupported = isSpeechRecognitionSupported();
   const synthesisSupported = isSpeechSynthesisSupported();
@@ -150,7 +163,7 @@ export function VoicePanel() {
         voiceURI: settings.voiceURI,
         rate: settings.rate,
         pitch: settings.pitch,
-        lang: settings.language === "hi-IN" ? "hi-IN" : "en-US",
+        lang: settings.language === "hi-IN" ? "hi-IN" : settings.language === "hinglish" ? "en-IN" : settings.language,
       },
       {
         onStart: () => setSynthesisState("speaking"),
@@ -255,7 +268,7 @@ export function VoicePanel() {
         : currentProfile.samplePhrases.en;
 
     const synthesisLang =
-      settings.language === "hi-IN" ? "hi-IN" : "en-US";
+      settings.language === "hi-IN" ? "hi-IN" : settings.language === "hinglish" ? "en-IN" : settings.language;
 
     setIsPreviewSpeaking(true);
 

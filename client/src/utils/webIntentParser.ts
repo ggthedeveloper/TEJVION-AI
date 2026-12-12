@@ -412,11 +412,9 @@ export function parseActionIntent(input: string): ParsedActionIntent {
  */
 export function buildJarvisPromptText(intent: ParsedActionIntent, userTitle: string): string {
   const isSir = userTitle === "Sir";
-  const isBhai = userTitle === "Bhai";
   const isBro = userTitle === "Bro";
 
   if (intent.type === "mac_app") {
-    if (isBhai) return `Bhai, ${intent.appName} open karoon aapke liye?`;
     if (isBro) return `Want me to fire up ${intent.appName} for you, Bro?`;
     if (isSir) return `Shall I open ${intent.appName} for you, Sir?`;
     return `Shall I open ${intent.appName} for you, ${userTitle}?`;
@@ -424,7 +422,6 @@ export function buildJarvisPromptText(intent: ParsedActionIntent, userTitle: str
 
   if (intent.type === "mac_folder") {
     const label = intent.label || "Downloads";
-    if (isBhai) return `Bhai, ${label} folder open kar doon?`;
     if (isBro) return `Want me to pull up your ${label} folder, Bro?`;
     if (isSir) return `Would you like me to open your ${label} folder, Sir?`;
     return `Shall I open your ${label} folder for you, ${userTitle}?`;
@@ -432,20 +429,17 @@ export function buildJarvisPromptText(intent: ParsedActionIntent, userTitle: str
 
   // Browser Tab
   if (intent.platform === "youtube" && intent.topic) {
-    if (isBhai) return `Bhai, YouTube pe "${intent.topic}" chala doon?`;
     if (isBro) return `Want me to pull up "${intent.topic}" on YouTube, Bro?`;
     if (isSir) return `Shall I pull up "${intent.topic}" on YouTube for you, Sir?`;
     return `Shall I open that YouTube search for you, ${userTitle}?`;
   }
 
   if (intent.platform === "google" && intent.topic) {
-    if (isBhai) return `Bhai, web pe "${intent.topic}" search kar doon?`;
     if (isBro) return `Want me to search the web for "${intent.topic}", Bro?`;
     if (isSir) return `Shall I search the web for "${intent.topic}" for you, Sir?`;
     return `Shall I search the web for that, ${userTitle}?`;
   }
 
-  if (isBhai) return `Bhai, ${intent.description || "ye website"} open karoon?`;
   if (isBro) return `Want me to open that up in your browser, Bro?`;
   if (isSir) return `Shall I open that in your browser for you, Sir?`;
   return `Shall I open that in your browser for you, ${userTitle}?`;

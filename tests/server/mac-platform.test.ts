@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import path from "node:path";
 import os from "node:os";
+import fs from "node:fs";
 import {
   sanitizeMacAppName,
   sanitizeMacFolderPath,
@@ -64,6 +65,22 @@ describe("Mac Applications & Folders Safe Launcher (<macPlatform />)", () => {
 
     it("rejects empty folder inputs", () => {
       expect(sanitizeMacFolderPath("").valid).toBe(false);
+    });
+
+    it("rejects an allowed-looking path whose symlink resolves outside the home directory", () => {
+      const tempRoot = fs.mkdtempSync(path.join(process.cwd(), ".tejvion-mac-folder-"));
+      const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), "tejvion-mac-outside-"));
+      const linkPath = path.join(tempRoot, "linked-folder");
+
+      try {
+        fs.symlinkSync(outsideRoot, linkPath, "dir");
+        const result = sanitizeMacFolderPath(linkPath);
+        expect(result.valid).toBe(false);
+        expect(result.error).toContain("resolves outside");
+      } finally {
+        fs.rmSync(tempRoot, { recursive: true, force: true });
+        fs.rmSync(outsideRoot, { recursive: true, force: true });
+      }
     });
   });
 

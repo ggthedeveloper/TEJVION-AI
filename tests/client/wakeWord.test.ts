@@ -52,12 +52,12 @@ describe("Wake Word Engine (parseWakeWord)", () => {
     expect(result4.command).toBe("launch Visual Studio Code");
   });
 
-  it("supports colloquial / bilingual Hindi-English wake phrases", () => {
+  it("supports colloquial Hindi-English wake phrases", () => {
     const r1 = parseWakeWord("Sun Tej, YouTube open karo");
     expect(r1.hasWake).toBe(true);
     expect(r1.command).toBe("YouTube open karo");
 
-    const r2 = parseWakeWord("Bhai Tej, system status check karo");
+    const r2 = parseWakeWord("Oye Tej, system status check karo");
     expect(r2.hasWake).toBe(true);
     expect(r2.command).toBe("system status check karo");
   });

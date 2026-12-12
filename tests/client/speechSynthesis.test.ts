@@ -3,6 +3,7 @@ import {
   findBestVoiceForProfile,
   getVoiceFallbackInfo,
 } from "../../client/src/voice/speechSynthesis.js";
+import { splitSpeechIntoChunks } from "../../client/src/voice/naturalVoiceEngine.js";
 import {
   VOICE_PROFILES,
   getVoiceProfile,
@@ -138,5 +139,18 @@ describe("Voice Profile Heuristics & Matching Matrix", () => {
       expect(profile.defaultPitch).toBeGreaterThan(0.5);
       expect(profile.label).toContain("-inspired");
     }
+  });
+
+  it("breaks long assistant replies at natural sentence boundaries for smoother TTS", () => {
+    const chunks = splitSpeechIntoChunks(
+      "The local core is ready. I can help with your tasks, notes, and daily plan. " +
+        "When an action changes something, I will ask for your approval first.",
+      40
+    );
+
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((chunk) => chunk.length <= 40)).toBe(true);
+    expect(chunks[0]).toBe("The local core is ready.");
+    expect(chunks.at(-1)).toContain("approval first.");
   });
 });

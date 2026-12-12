@@ -82,25 +82,25 @@ export function sanitizeMacFolderPath(raw: string): { valid: boolean; folderPath
   let targetPath = "";
   let label = "";
 
-  if (lower === "downloads" || lower === "download" || lower.includes("downloads")) {
+  if (lower === "downloads" || lower === "download" || lower === "my downloads") {
     targetPath = path.join(home, "Downloads");
     label = "Downloads";
-  } else if (lower === "desktop" || lower.includes("desktop")) {
+  } else if (lower === "desktop" || lower === "my desktop") {
     targetPath = path.join(home, "Desktop");
     label = "Desktop";
-  } else if (lower === "documents" || lower === "document" || lower.includes("documents")) {
+  } else if (lower === "documents" || lower === "document" || lower === "my documents") {
     targetPath = path.join(home, "Documents");
     label = "Documents";
-  } else if (lower === "applications" || lower === "apps" || lower.includes("applications")) {
+  } else if (lower === "applications" || lower === "apps" || lower === "my applications") {
     targetPath = "/Applications";
     label = "Applications";
-  } else if (lower === "music" || lower.includes("music")) {
+  } else if (lower === "music" || lower === "my music") {
     targetPath = path.join(home, "Music");
     label = "Music";
-  } else if (lower === "pictures" || lower === "photos" || lower.includes("pictures")) {
+  } else if (lower === "pictures" || lower === "photos" || lower === "my pictures") {
     targetPath = path.join(home, "Pictures");
     label = "Pictures";
-  } else if (lower === "movies" || lower === "videos" || lower.includes("movies")) {
+  } else if (lower === "movies" || lower === "videos" || lower === "my movies") {
     targetPath = path.join(home, "Movies");
     label = "Movies";
   } else if (lower === "home" || lower === "my folder" || lower === "~") {
@@ -131,17 +131,39 @@ export function sanitizeMacFolderPath(raw: string): { valid: boolean; folderPath
     label = path.basename(resolved);
   }
 
-  // Verify directory exists
-  if (!fs.existsSync(targetPath)) {
+  // Resolve the final target before allowing Finder to open it. This prevents
+  // a symlink inside an allowed directory from redirecting to a sensitive path.
+  let realTargetPath: string;
+  try {
+    realTargetPath = fs.realpathSync(targetPath);
+  } catch {
+    return { valid: false, error: `Folder '${label}' was not found.` };
+  }
+
+  const isInsideAllowedRoot = (candidate: string, root: string): boolean => {
+    const relative = path.relative(root, candidate);
+    return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+  };
+  const realHome = fs.realpathSync.native(home);
+  const realApplications = fs.existsSync("/Applications") ? fs.realpathSync.native("/Applications") : "/Applications";
+  if (!isInsideAllowedRoot(realTargetPath, realHome) && !isInsideAllowedRoot(realTargetPath, realApplications)) {
+    return {
+      valid: false,
+      error: "Security restriction: The folder resolves outside your home or Applications folder.",
+    };
+  }
+
+  // Verify directory exists and return the canonical path that was checked.
+  if (!fs.existsSync(realTargetPath)) {
     return { valid: false, error: `Folder '${label}' was not found at ${targetPath}.` };
   }
 
-  const stat = fs.statSync(targetPath);
+  const stat = fs.statSync(realTargetPath);
   if (!stat.isDirectory()) {
     return { valid: false, error: `'${label}' is not a directory.` };
   }
 
-  return { valid: true, folderPath: targetPath, label };
+  return { valid: true, folderPath: realTargetPath, label };
 }
 
 /**

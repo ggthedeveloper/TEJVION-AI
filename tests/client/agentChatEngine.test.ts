@@ -31,11 +31,6 @@ describe("Agent Chat Engine (<agentChatEngine />)", () => {
     expect(resultSir.text).toContain("Sir");
     expect(resultSir.text).toContain("TEJVION");
 
-    const resultBhai = await processAgentConversation("who are you", {
-      userTitle: "Bhai",
-      voicePersona: "bhai",
-    });
-    expect(resultBhai.text).toContain("Bhai");
   });
 
   it("handles MCU lore questions in local mode", async () => {

@@ -64,14 +64,17 @@ const DEFAULT_OPENAI_KEY = "";
 const DEFAULT_GEMINI_KEY = "";
 
 export function getAIConfig(): AIConfig {
-  const provider = (safeGetStorage(STORAGE_KEYS.PROVIDER) as AIProvider) || "local";
+  const provider = (safeGetStorage(STORAGE_KEYS.PROVIDER) as AIProvider) || "ollama";
   const storedOpenai = safeGetStorage(STORAGE_KEYS.OPENAI_KEY);
   const openaiKey = storedOpenai !== null ? storedOpenai : DEFAULT_OPENAI_KEY;
   const openaiModel = safeGetStorage(STORAGE_KEYS.OPENAI_MODEL) || "gpt-4o-mini";
   const openaiVoice = (safeGetStorage(STORAGE_KEYS.OPENAI_VOICE) as OpenAIVoice) || "onyx";
   const storedGemini = safeGetStorage(STORAGE_KEYS.GEMINI_KEY);
   const geminiKey = storedGemini !== null ? storedGemini : DEFAULT_GEMINI_KEY;
-  const geminiModel = safeGetStorage(STORAGE_KEYS.GEMINI_MODEL) || "gemini-3.8-flash";
+  const storedGeminiModel = safeGetStorage(STORAGE_KEYS.GEMINI_MODEL);
+  const geminiModel = storedGeminiModel === "gemini-3.5-flash-lite"
+    ? storedGeminiModel
+    : "gemini-3.5-flash-lite";
   const ollamaModel = safeGetStorage(STORAGE_KEYS.OLLAMA_MODEL) || "qwen3:4b";
   const ollamaBaseUrl = safeGetStorage(STORAGE_KEYS.OLLAMA_BASE_URL) || "http://127.0.0.1:11434";
   const autoSpeak = safeGetStorage(STORAGE_KEYS.AUTO_SPEAK) !== "false";
@@ -116,7 +119,7 @@ export interface ConversationTurn {
 }
 
 export interface ProcessAgentOptions {
-  userTitle: string; // "Sir" | "Gaurav" | "Bro" | "Bhai"
+  userTitle: string; // "Sir" | "Gaurav" | "Bro"
   voicePersona: VoicePersona;
   conversationHistory?: ConversationTurn[];
   onAudioLevel?: (level: number) => void;
@@ -233,7 +236,7 @@ export const audioBridge = new AudioReactivityBridge();
  * Intelligent Local Conversational Knowledge & Intent Engine
  * Handles genuine human conversation, MCU lore, system status, and natural banter offline.
  */
-function generateLocalAgentResponse(prompt: string, userTitle: string, persona: VoicePersona): string {
+export function generateLocalAgentResponse(prompt: string, userTitle: string, persona: VoicePersona): string {
   const p = prompt.toLowerCase().trim();
 
   // 1. How are you / Wellbeing Queries
@@ -248,9 +251,6 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
   ) {
     if (userTitle === "Sir") {
       return `Doing splendidly, Sir. Always a pleasure to have you at the helm. How are you holding up today?`;
-    }
-    if (userTitle === "Bhai") {
-      return `Main ekdum first-class hoon Bhai! Aap batao, aaj ka din kaisa chal raha hai?`;
     }
     if (userTitle === "Bro") {
       return `Feeling great, Bro! Powered up and ready. How are things on your side?`;
@@ -270,9 +270,6 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
     if (userTitle === "Sir") {
       return `Keeping everything in order and standing by for your lead, Sir. What shall we tackle?`;
     }
-    if (userTitle === "Bhai") {
-      return `Bas Bhai, aapke saath baatcheet ho rahi hai! Bataiye kya plan hai aaj ka?`;
-    }
     if (userTitle === "Bro") {
       return `Just hanging out and keeping the deck primed, Bro. What's the move?`;
     }
@@ -283,9 +280,6 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
   if (p.includes("who are you") || p.includes("what is your name") || p.includes("introduce yourself")) {
     if (userTitle === "Sir") {
       return `I am TEJVION, Sir. Your personal AI companion, engineered with the wit, loyalty, and poise of J.A.R.V.I.S.`;
-    }
-    if (userTitle === "Bhai") {
-      return `Mera naam TEJVION hai Bhai! Aapka apna personal AI assistant, har waqt aapke saath.`;
     }
     if (userTitle === "Bro") {
       return `I'm TEJVION, Bro! Your personal AI wingman, ready whenever you drop an instruction.`;
@@ -298,9 +292,6 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
     if (userTitle === "Sir") {
       return `You are the lead architect and commander of this entire deck, Sir.`;
     }
-    if (userTitle === "Bhai") {
-      return `Aap Gaurav hain, humare Bhai aur is pure TEJVION system ke creator!`;
-    }
     if (userTitle === "Bro") {
       return `You're Gaurav, the mastermind running this whole operation, Bro.`;
     }
@@ -311,9 +302,6 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
   if (p.startsWith("hi") || p.startsWith("hello") || p.startsWith("hey") || p === "tej" || p === "jarvis") {
     if (userTitle === "Sir") {
       return `Good day, Sir. Splendid to hear from you. What's on your mind?`;
-    }
-    if (userTitle === "Bhai") {
-      return `Haanji Gaurav Bhai, namaste! Bataiye kya kaam karein aaj?`;
     }
     if (userTitle === "Bro") {
       return `Yo Bro! Great to see you. What are we getting into today?`;
@@ -326,9 +314,6 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
     if (userTitle === "Sir") {
       return `Always an absolute pleasure, Sir.`;
     }
-    if (userTitle === "Bhai") {
-      return `Arey Bhai, mention not! Kabhi bhi bolo, apna hi kaam hai.`;
-    }
     if (userTitle === "Bro") {
       return `You got it, Bro! Anytime.`;
     }
@@ -339,9 +324,6 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
   if (p.includes("status") || p.includes("health") || p.includes("diagnostics") || p.includes("power") || p.includes("reactor")) {
     if (userTitle === "Sir") {
       return `All systems operational, Sir. Arc Reactor core output is at 100% capacity and running like a charm.`;
-    }
-    if (userTitle === "Bhai") {
-      return `System ekdum first class hai Bhai. Arc reactor full speed pe chal raha hai aur security bilkul tight hai.`;
     }
     return `Everything is in top shape and nominal, ${userTitle}. Telemetry, speech sensors, and boundaries are all green.`;
   }
@@ -370,8 +352,8 @@ function generateLocalAgentResponse(prompt: string, userTitle: string, persona: 
   if (persona === "friday") {
     return `You got it, ${userTitle}! That sounds like a solid idea. What's our next step?`;
   }
-  if (persona === "bhai") {
-    return `Sahi baat hai Bhai! Bilkul samajh gaya. Batao aage kya karna hai?`;
+  if (persona === "edith") {
+    return `Absolutely, ${userTitle}! I'm on it. Tell me what you'd like to tackle next.`;
   }
   return `Understood, ${userTitle}. I'm right here with you—let me know how you'd like to proceed!`;
 }
@@ -392,12 +374,11 @@ async function callOpenAIChat(
     return result.text;
   }
   const systemPrompt = `You are TEJVION, an ultra-advanced J.A.R.V.I.S.-style artificial intelligence assistant inspired by Marvel's Iron Man.
-Address the user respectfully as "${userTitle}" (which may be "Sir", "Gaurav", "Bro", or "Bhai").
+Address the user respectfully as "${userTitle}" (which may be "Sir", "Gaurav", or "Bro").
 Your personality style is "${persona.toUpperCase()}":
 - If "JARVIS": Cultured, poised, highly intelligent, British-toned, dry subtle wit, calm, concise.
 - If "FRIDAY": Agile, upbeat, supportive, crisp, friendly.
-- If "BHAI": Warm, natural Hindi/Hinglish phrasing (e.g. "Haanji Bhai", "Bilkul nominal hai"), brotherly warmth.
-- If "EDITH": Tactical, hyper-precise, HUD analytical data points.
+- If "EDITH": Casual, energetic, confident, and sharp—keep it conversational rather than formal.
 
 CRITICAL INSTRUCTIONS:
 1. Keep spoken responses concise and natural (typically 1 to 3 sentences) suitable for text-to-speech.
@@ -455,12 +436,12 @@ async function callGeminiChat(
     return result.text;
   }
   const systemInstruction = `You are TEJVION, an ultra-advanced ${persona.toUpperCase()}-style artificial intelligence assistant. Address the user as "${userTitle}". Keep your response crisp, natural, intelligent, and under 3 sentences for speech.`;
-  const targetModel = model && !model.includes("2.0") && !model.includes("1.5") ? model : "gemini-3.8-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey.trim()}`;
+  const targetModel = model === "gemini-3.5-flash-lite" ? model : "gemini-3.5-flash-lite";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
     body: JSON.stringify({
       contents: [
         {

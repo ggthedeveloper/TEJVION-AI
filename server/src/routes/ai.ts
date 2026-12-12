@@ -28,6 +28,10 @@ function sanitizeErrorMessage(msg: unknown): string {
     .slice(0, 300);
 }
 
+function safeUpstreamFailure(provider: string): string {
+  return `Failed to reach ${provider} provider. Please verify service connection.`;
+}
+
 export function getOllamaBaseUrl(): string {
   const raw = process.env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434";
   try {
@@ -60,8 +64,7 @@ RULES FOR TRUE HUMAN-LIKE CONVERSATION:
 4. Persona flavor:
    - "jarvis": Cultured, poised, sharp British wit, understated warmth, and effortless intelligence (like Paul Bettany's J.A.R.V.I.S.).
    - "friday": Upbeat, quick, bright, supportive, and friendly.
-   - "bhai": Warm, authentic Hinglish brotherly vibe ("Haanji Bhai", "Bilkul", natural warmth).
-   - "edith": Direct, tactical, modern, articulate.
+   - "edith": Casual, energetic, confident, modern, and articulate—friendly without sounding childish.
 5. Address the user naturally as "${userTitle}". Respond to greetings, questions, ideas, or casual banter with real warmth and human personality.`;
 }
 
@@ -150,11 +153,11 @@ router.get("/models", async (_req: Request, res: Response) => {
       models,
       activeModel: process.env.OLLAMA_MODEL?.trim() || models[0] || "qwen3:4b",
     });
-  } catch (err) {
+  } catch {
     res.status(503).json({
       error: "Ollama service unreachable",
       models: [],
-      message: err instanceof Error ? err.message : "Connection failed",
+      message: safeUpstreamFailure("Ollama"),
     });
   }
 });
@@ -278,7 +281,7 @@ router.post("/chat", async (req: Request<unknown, unknown, ChatBody>, res: Respo
         return;
       }
 
-      const targetModel = model && !model.includes("2.0") && !model.includes("1.5") ? model : "gemini-3.8-flash";
+      const targetModel = model === "gemini-3.5-flash-lite" ? model : "gemini-3.5-flash-lite";
       const geminiContents = [
         ...history.map((turn) => ({
           role: turn.role === "assistant" ? "model" : "user",
@@ -288,10 +291,10 @@ router.post("/chat", async (req: Request<unknown, unknown, ChatBody>, res: Respo
       ];
 
       const upstream = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
             contents: geminiContents,
@@ -339,6 +342,14 @@ router.post("/chat/stream", async (req: Request<unknown, unknown, ChatBody>, res
 
   if (!prompt) {
     res.status(400).json({ error: "prompt is required", code: "INVALID_AI_REQUEST" });
+    return;
+  }
+
+  if (provider !== "ollama" && provider !== "openai") {
+    res.status(400).json({
+      error: `Streaming is not supported for provider '${provider}'.`,
+      code: "INVALID_AI_PROVIDER",
+    });
     return;
   }
 
@@ -538,10 +549,10 @@ router.post("/chat/stream", async (req: Request<unknown, unknown, ChatBody>, res
       code: "AI_PROVIDER_UNAVAILABLE",
     });
     res.end();
-  } catch (err) {
+  } catch {
     if (!abortController.signal.aborted) {
       sendEvent("error", {
-        error: err instanceof Error ? err.message : "Stream generation failed",
+        error: safeUpstreamFailure(provider),
         code: "STREAM_FAILED",
       });
       res.end();

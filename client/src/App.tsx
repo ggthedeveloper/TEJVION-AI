@@ -46,6 +46,49 @@ import { speakNaturalResponse, stopNaturalSpeaking, type VoicePersona } from "./
 
 const MODULE_KEYS = ["CORE", "VISION", "VOICE", "MEMORY", "AUTONOMY", "NEXUS"];
 
+function isExplicitApproval(input: string): boolean {
+  const normalized = input.trim().toLowerCase().replace(/[!?.,]+$/g, "");
+  return [
+    "yes",
+    "yep",
+    "yeah",
+    "ok",
+    "okay",
+    "sure",
+    "confirm",
+    "confirmed",
+    "approve",
+    "approved",
+    "allow",
+    "proceed",
+    "go ahead",
+    "do it",
+    "open it",
+    "yes please",
+    "please proceed",
+    "i approve",
+    "haan",
+    "bilkul",
+  ].includes(normalized);
+}
+
+function isExplicitDenial(input: string): boolean {
+  const normalized = input.trim().toLowerCase().replace(/[!?.,]+$/g, "");
+  return [
+    "no",
+    "nope",
+    "nah",
+    "cancel",
+    "deny",
+    "denied",
+    "abort",
+    "stop",
+    "not now",
+    "mat karo",
+    "nahi",
+  ].includes(normalized);
+}
+
 export function App() {
   // Navigation & Workspace View
   const [activeDestination, setActiveDestination] = useState<NavDestination>("home");
@@ -71,11 +114,11 @@ export function App() {
     }
   });
 
-  // User Honorific Identity: "Gaurav" | "Sir" | "Bro" | "Bhai"
+  // User Honorific Identity: "Gaurav" | "Sir" | "Bro"
   const [userTitle, setUserTitle] = useState<UserHonorific>(() => {
     try {
       const saved = localStorage.getItem("tejvion_user_title");
-      if (saved === "Sir" || saved === "Gaurav" || saved === "Bro" || saved === "Bhai") {
+      if (saved === "Sir" || saved === "Gaurav" || saved === "Bro") {
         return saved;
       }
     } catch {
@@ -84,11 +127,11 @@ export function App() {
     return "Gaurav";
   });
 
-  // Natural Voice Persona: "jarvis" | "friday" | "edith" | "bhai"
+  // Natural Voice Persona: "jarvis" | "friday" | "edith"
   const [voicePersona, setVoicePersona] = useState<VoicePersona>(() => {
     try {
       const saved = localStorage.getItem("tejvion_voice_persona");
-      if (saved === "jarvis" || saved === "friday" || saved === "edith" || saved === "bhai") {
+      if (saved === "jarvis" || saved === "friday" || saved === "edith") {
         return saved as VoicePersona;
       }
     } catch {
@@ -223,15 +266,13 @@ export function App() {
     });
   }, [showToast]);
 
-  // Natural Human Speech Synthesis (JARVIS / Friday / Bhai calibrated)
+  // Natural Human Speech Synthesis (JARVIS / Friday / EDITH calibrated)
   const speakVoiceResponse = useCallback(
-    (text: string, onEnd?: () => void) => {
+    (text: string, onEnd?: () => void, personaOverride?: VoicePersona) => {
       setAgentState("speaking");
       speakNaturalResponse(text, {
-        persona: voicePersona,
+        persona: personaOverride ?? voicePersona,
         userTitle,
-        rate: 1.0,
-        pitch: 1.0,
         onEnd: () => {
           setAgentState("idle");
           onEnd?.();
@@ -250,15 +291,17 @@ export function App() {
     }
     showToast(`Voice Persona set to ${newPersona.toUpperCase()}`);
     logActivity("voice", "Persona changed", `Selected ${newPersona.toUpperCase()}`);
-    speakVoiceResponse(`Voice persona switched to ${newPersona.toUpperCase()}. Calibrated and ready.`);
+    speakVoiceResponse(
+      `Voice persona switched to ${newPersona.toUpperCase()}. Calibrated and ready.`,
+      undefined,
+      newPersona
+    );
   };
 
   const handleTestVoice = useCallback(() => {
     let testPhrase = `All systems online, ${userTitle}. Calibrated for natural human voice delivery.`;
     if (userTitle === "Sir") {
       testPhrase = `Natural voice engine synchronized, Sir. Speech synthesis calibrated to JARVIS standard.`;
-    } else if (userTitle === "Bhai") {
-      testPhrase = `Haanji Bhai, ab aawaz bilkul natural aur smooth sunai de rahi hai na?`;
     } else if (userTitle === "Bro") {
       testPhrase = `Yo Bro, natural voice synthesis locked in. Zero robotic glitch.`;
     }
@@ -277,8 +320,6 @@ export function App() {
     const responseText =
       newTitle === "Sir"
         ? "Acknowledged, Sir. Systems recalibrated to your command."
-        : newTitle === "Bhai"
-        ? "Haanji Bhai, ab se aapko Bhai bulayenge. Sab nominal hai."
         : newTitle === "Bro"
         ? "Got it Bro, TEJVION locked in with you."
         : "Understood, Gaurav. Welcome back to TEJVION AI.";
@@ -297,8 +338,6 @@ export function App() {
     let reply = `Online and listening, ${userTitle}. All systems operational.`;
     if (userTitle === "Sir") {
       reply = `At your service, Sir. Neural matrix operational and ready for your command.`;
-    } else if (userTitle === "Bhai") {
-      reply = `Bolo Bhai, TEJVION sun raha hai. Kya instruction hai?`;
     } else if (userTitle === "Bro") {
       reply = `Yo Bro, TEJVION locked and loaded. What do you need?`;
     }
@@ -438,6 +477,13 @@ export function App() {
   // Action Execution with Strict Permission Confirmation Gates
   const triggerActionExecution = useCallback(
     async (intent: ParsedActionIntent) => {
+      if (pendingBrowserActionRef.current) {
+        const message = "A previous action is waiting for approval. Say yes to approve it or no to cancel it.";
+        showToast(message);
+        speakVoiceResponse(message);
+        return;
+      }
+
       let toolId = "browser_open_tab";
       let params: Record<string, unknown> = {};
 
@@ -519,18 +565,14 @@ export function App() {
           if (action.toolId === "mac_open_app") {
             const app = (action.params?.appName as string) || "application";
             confirmMsg =
-              userTitle === "Bhai"
-                ? `Haanji Bhai, ${app} open kar diya hai!`
-                : userTitle === "Sir"
+              userTitle === "Sir"
                 ? `Opening ${app} for you now, Sir.`
                 : `Opening ${app} for you now!`;
             showToast(`Opened ${app} on your Mac`);
           } else if (action.toolId === "mac_open_folder") {
             const folder = (action.params?.folderName as string) || "folder";
             confirmMsg =
-              userTitle === "Bhai"
-                ? `Bhai, ${folder} folder open kar diya hai!`
-                : userTitle === "Sir"
+              userTitle === "Sir"
                 ? `Opening your ${folder} folder now, Sir.`
                 : `Opening your ${folder} folder now!`;
             showToast(`Opened ${folder} in Finder`);
@@ -560,9 +602,7 @@ export function App() {
             }
 
             confirmMsg =
-              userTitle === "Bhai"
-                ? `Bilkul Bhai, open kar diya hai!`
-                : userTitle === "Sir"
+              userTitle === "Sir"
                 ? `Opening that for you in your browser now, Sir.`
                 : `Opening that up for you now!`;
             showToast(opened ? `Opened ${targetUrl}` : `Permission confirmed. Click link to open.`);
@@ -609,9 +649,7 @@ export function App() {
         setPendingBrowserAction(null);
 
         const cancelMsg =
-          userTitle === "Bhai"
-            ? "Theek hai Bhai, cancel kar diya."
-            : userTitle === "Sir"
+          userTitle === "Sir"
             ? "Understood, Sir. Standing by."
             : userTitle === "Bro"
             ? "No worries, cancelled."
@@ -659,40 +697,19 @@ export function App() {
 
       // Permission confirmation via voice or text
       if (pendingBrowserActionRef.current) {
-        if (
-          lower === "yes" ||
-          lower.startsWith("yes") ||
-          lower === "yep" ||
-          lower === "yeah" ||
-          lower.includes("allow") ||
-          lower.includes("confirm") ||
-          lower.includes("proceed") ||
-          lower === "ok" ||
-          lower === "okay" ||
-          lower.includes("sure") ||
-          lower.includes("go ahead") ||
-          lower.includes("do it") ||
-          lower.includes("open it") ||
-          lower.includes("haan") ||
-          lower.includes("bilkul")
-        ) {
+        if (isExplicitApproval(trimmed)) {
           handleConfirmBrowserAction(pendingBrowserActionRef.current);
           return;
         }
-        if (
-          lower === "no" ||
-          lower.startsWith("no") ||
-          lower === "nah" ||
-          lower.includes("cancel") ||
-          lower.includes("deny") ||
-          lower.includes("abort") ||
-          lower.includes("stop") ||
-          lower.includes("mat karo") ||
-          lower.includes("nahi")
-        ) {
+        if (isExplicitDenial(trimmed)) {
           handleCancelBrowserAction(pendingBrowserActionRef.current);
           return;
         }
+
+        const message = "Please say yes to approve this action or no to cancel it.";
+        showToast(message);
+        speakVoiceResponse(message);
+        return;
       }
 
       // Action intents (apps, folders, websites)
@@ -882,6 +899,21 @@ export function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleWakeTej]);
 
+  const activeAIModel = aiConfig.provider === "openai"
+    ? aiConfig.openaiModel
+    : aiConfig.provider === "gemini"
+      ? aiConfig.geminiModel
+      : aiConfig.provider === "local"
+        ? "offline-heuristic"
+        : aiConfig.ollamaModel || "qwen3:4b";
+  const activeAIConnected = aiConfig.provider === "local"
+    ? true
+    : aiConfig.provider === "openai"
+      ? Boolean(aiConfig.openaiKey)
+      : aiConfig.provider === "gemini"
+        ? Boolean(aiConfig.geminiKey)
+        : Boolean(aiStatus?.reachable);
+
   return (
     <div
       className={`app-root cinematic-command-deck ${theme === "light" ? "theme-light" : ""} ${
@@ -925,8 +957,15 @@ export function App() {
         onClose={() => setIsAISettingsOpen(false)}
         onConfigSaved={(saved) => {
           setAiConfig(saved);
-          showToast(`AI engine configured: ${saved.provider.toUpperCase()} (${saved.ollamaModel || saved.openaiModel})`);
-          logActivity("system", "AI engine reconfigured", `${saved.provider.toUpperCase()} (${saved.ollamaModel || saved.openaiModel})`);
+          const model = saved.provider === "openai"
+            ? saved.openaiModel
+            : saved.provider === "gemini"
+              ? saved.geminiModel
+              : saved.provider === "local"
+                ? "offline-heuristic"
+                : saved.ollamaModel || "qwen3:4b";
+          showToast(`AI engine configured: ${saved.provider.toUpperCase()} (${model})`);
+          logActivity("system", "AI engine reconfigured", `${saved.provider.toUpperCase()} (${model})`);
           fetchAIStatus().then((st) => setAiStatus(st)).catch(() => {});
         }}
       />
@@ -946,9 +985,9 @@ export function App() {
         isOverdrive={isOverdrive}
         onToggleOverdrive={handleToggleOverdrive}
         onOpenAISettings={() => setIsAISettingsOpen(true)}
-        aiProvider={aiStatus?.provider || aiConfig.provider}
-        aiModel={aiStatus?.activeModel || aiConfig.ollamaModel || "qwen3:4b"}
-        aiConnected={Boolean(aiStatus?.reachable || aiStatus?.cloudProviders?.openai || aiStatus?.cloudProviders?.gemini)}
+        aiProvider={aiConfig.provider}
+        aiModel={activeAIModel}
+        aiConnected={activeAIConnected}
         backendHealthy={backendHealthy}
         agentState={agentState}
         theme={theme}
@@ -978,6 +1017,21 @@ export function App() {
           {/* VIEW A: CENTRAL ASSISTANT / HOME HUD */}
           {activeDestination === "home" && (
             <div className="assistant-home-view animate-fade-in">
+              <section className="command-deck-welcome" aria-labelledby="command-deck-welcome-title">
+                <div className="welcome-kicker">
+                  <span className="welcome-kicker-dot" aria-hidden="true" />
+                  JARVIS-STYLE PERSONAL ASSISTANT
+                </div>
+                <div className="welcome-copy">
+                  <h1 id="command-deck-welcome-title">Good afternoon, {userTitle}.</h1>
+                  <p>Ask TEJVION anything, speak a command, or launch a focused workspace.</p>
+                </div>
+                <div className="welcome-trust-row" aria-label="Assistant operating principles">
+                  <span><strong>LOCAL-FIRST</strong><small>Your data stays on this machine</small></span>
+                  <span><strong>USER-DIRECTED</strong><small>Actions wait for your approval</small></span>
+                  <span><strong>READY</strong><small>Voice, chat, and productivity online</small></span>
+                </div>
+              </section>
               <section className="holographic-stage-wrapper" aria-label="TEJVION Command Deck Core">
                 {/* CENTER: ANIMATED AI CORE WITH 7 EXPLICIT STATES */}
                 <ArcReactorCore
@@ -1049,6 +1103,7 @@ export function App() {
               <AssistantChatStudio
                 userTitle={userTitle}
                 voicePersona={voicePersona}
+                aiConfig={aiConfig}
                 onStateChange={(st) => setAgentState(st as AgentLiveState)}
                 onLogActivity={(action, details) => logActivity("chat", action, details)}
               />

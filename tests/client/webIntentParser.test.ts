@@ -188,19 +188,16 @@ describe("Web & YouTube Intent Parser (<webIntentParser />)", () => {
       const intent = parseActionIntent("open vs code");
       expect(buildJarvisPromptText(intent, "Sir")).toBe("Shall I open Visual Studio Code for you, Sir?");
       expect(buildJarvisPromptText(intent, "Gaurav")).toBe("Shall I open Visual Studio Code for you, Gaurav?");
-      expect(buildJarvisPromptText(intent, "Bhai")).toBe("Bhai, Visual Studio Code open karoon aapke liye?");
     });
 
     it("formats authentic J.A.R.V.I.S. voice question for Mac folder", () => {
       const intent = parseActionIntent("open downloads folder");
       expect(buildJarvisPromptText(intent, "Sir")).toBe("Would you like me to open your Downloads folder, Sir?");
-      expect(buildJarvisPromptText(intent, "Bhai")).toBe("Bhai, Downloads folder open kar doon?");
     });
 
     it("formats authentic J.A.R.V.I.S. voice question for YouTube search", () => {
       const intent = parseActionIntent("search youtube for interstellar theme");
       expect(buildJarvisPromptText(intent, "Sir")).toBe("Shall I pull up \"interstellar theme\" on YouTube for you, Sir?");
-      expect(buildJarvisPromptText(intent, "Bhai")).toBe("Bhai, YouTube pe \"interstellar theme\" chala doon?");
     });
   });
 

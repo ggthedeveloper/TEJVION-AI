@@ -474,7 +474,7 @@ describe("Voice Experience & Controls (<VoicePanel />)", () => {
     });
     expect(profileSelect.value).toBe("edith");
     expect(within(card).getByText("EDITH-inspired")).toBeInTheDocument();
-    expect(screen.getByText(/Precise, confident, concise, analytical/i)).toBeInTheDocument();
+    expect(screen.getByText(/Casual, energetic, confident, concise/i)).toBeInTheDocument();
     expect(mockSynth.speak).not.toHaveBeenCalled();
 
     // Switch to FRIDAY

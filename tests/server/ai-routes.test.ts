@@ -39,6 +39,19 @@ describe("AI Neural Core Routes (/api/ai)", () => {
     expect(Array.isArray(res.body.models)).toBe(true);
   });
 
+  it("GET /api/ai/models does not expose upstream connection details", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
+      new Error("connect ECONNREFUSED 127.0.0.1:11434 with secret-token")
+    );
+
+    const res = await request(app).get("/api/ai/models");
+
+    expect(res.status).toBe(503);
+    expect(res.body.message).toBe("Failed to reach Ollama provider. Please verify service connection.");
+    expect(res.body.message).not.toContain("secret-token");
+    expect(res.body.message).not.toContain("127.0.0.1");
+  });
+
   it("POST /api/ai/chat rejects request with empty prompt", async () => {
     const res = await request(app).post("/api/ai/chat").send({});
 
@@ -114,5 +127,15 @@ describe("AI Neural Core Routes (/api/ai)", () => {
     expect(res.text).toContain("event: chunk");
     expect(res.text).toContain("Hello Sir");
     expect(res.text).toContain("event: done");
+  });
+
+  it("POST /api/ai/chat/stream rejects unsupported providers before opening SSE", async () => {
+    const res = await request(app)
+      .post("/api/ai/chat/stream")
+      .send({ provider: "gemini", prompt: "Hello" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("INVALID_AI_PROVIDER");
+    expect(res.headers["content-type"]).not.toContain("text/event-stream");
   });
 });

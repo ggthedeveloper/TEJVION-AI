@@ -21,8 +21,8 @@ export function parseWakeWord(transcript: string): WakeWordResult {
 
   // Pattern matrix matching standard, colloquial, and Hindi-English wake phrases
   const patterns: { regex: RegExp; name: string }[] = [
-    { regex: /^(?:hey|hello|hi|ok|okay|sun|oye|bhai)\s+tejvion[\s,.:!?-]*/i, name: "Hey Tejvion" },
-    { regex: /^(?:hey|hello|hi|ok|okay|sun|oye|bhai)\s+tej[\s,.:!?-]*/i, name: "Hey Tej" },
+    { regex: /^(?:hey|hello|hi|ok|okay|sun|oye)\s+tejvion[\s,.:!?-]*/i, name: "Hey Tejvion" },
+    { regex: /^(?:hey|hello|hi|ok|okay|sun|oye)\s+tej[\s,.:!?-]*/i, name: "Hey Tej" },
     { regex: /^(?:hey|hello|hi|ok|okay)\s+jarvis[\s,.:!?-]*/i, name: "Hey Jarvis" },
     { regex: /^tejvion[\s,.:!?-]+/i, name: "Tejvion" },
     { regex: /^tej[\s,.:!?-]+/i, name: "Tej" },

@@ -6,6 +6,12 @@ import {
   type AIStatusResponse,
 } from "../api.js";
 import {
+  generateLocalAgentResponse,
+  getAIConfig,
+  type AIConfig,
+  type AIProvider,
+} from "../voice/agentChatEngine.js";
+import {
   SendIcon,
   MicIcon,
   StopCircleIcon,
@@ -46,6 +52,7 @@ export interface ConversationSession {
 interface AssistantChatStudioProps {
   userTitle?: string;
   voicePersona?: VoicePersona;
+  aiConfig?: AIConfig;
   onStateChange?: (state: "idle" | "listening" | "thinking" | "speaking" | "streaming" | "error") => void;
   onLogActivity?: (event: string, details?: string) => void;
 }
@@ -179,6 +186,7 @@ function parseInlineMarkdown(text: string): React.ReactNode {
 export function AssistantChatStudio({
   userTitle = "Gaurav",
   voicePersona = "jarvis",
+  aiConfig,
   onStateChange,
   onLogActivity,
 }: AssistantChatStudioProps) {
@@ -214,6 +222,9 @@ export function AssistantChatStudio({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const micRecognizerRef = useRef<SpeechRecognizer | null>(null);
+
+  const configuredAI = aiConfig ?? getAIConfig();
+  const selectedProvider: AIProvider = configuredAI.provider;
 
   // Load backend AI status and models on mount
   const checkStatus = useCallback(async () => {
@@ -464,8 +475,14 @@ export function AssistantChatStudio({
       role: "assistant",
       content: "",
       timestamp: timeStr,
-      provider: aiStatus?.provider || "ollama",
-      model: selectedModel,
+      provider: selectedProvider,
+      model: selectedProvider === "openai"
+        ? configuredAI.openaiModel
+        : selectedProvider === "gemini"
+        ? configuredAI.geminiModel
+        : selectedProvider === "local"
+        ? "offline-heuristic"
+        : selectedModel,
       status: "streaming",
     };
 
@@ -510,10 +527,34 @@ export function AssistantChatStudio({
 
     let accumulatedContent = "";
 
+    if (selectedProvider === "local") {
+      const localText = generateLocalAgentResponse(rawText, userTitle, voicePersona);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === targetChatId
+            ? {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === assistantMsgId
+                    ? { ...m, content: localText, status: "complete", provider: "local", model: "offline-heuristic" }
+                    : m
+                ),
+              }
+            : c
+        )
+      );
+      setIsGenerating(false);
+      setOperationalStatus(null);
+      onStateChange?.("idle");
+      onLogActivity?.("Response completed", `${localText.length} chars delivered via offline heuristic mode`);
+      return;
+    }
+
     await streamAIChat(
       {
-        provider: aiStatus?.provider || "ollama",
-        model: selectedModel,
+        provider: selectedProvider,
+        model: selectedProvider === "openai" ? configuredAI.openaiModel : selectedProvider === "gemini" ? configuredAI.geminiModel : selectedModel,
+        apiKey: selectedProvider === "openai" ? configuredAI.openaiKey : selectedProvider === "gemini" ? configuredAI.geminiKey : undefined,
         prompt: rawText,
         userTitle,
         persona: voicePersona,
@@ -590,7 +631,7 @@ export function AssistantChatStudio({
                             ...m,
                             content:
                               accumulatedContent ||
-                              `I encountered an operational interruption: ${errorNote}\n\nPlease verify that Ollama is running ('ollama serve') with model '${selectedModel}' installed.`,
+                              `I encountered an operational interruption: ${errorNote}\n\nPlease verify the selected ${selectedProvider.toUpperCase()} provider is configured and reachable.`,
                             status: "error",
                             error: errorNote,
                           }
@@ -762,29 +803,32 @@ export function AssistantChatStudio({
           </div>
 
           <div className="header-right-group">
-            {/* Model Selector Dropdown */}
-            <div className="model-selector-wrap" title="Select AI Model">
-              <span className="selector-label">MODEL:</span>
-              <select
-                className="model-select-dropdown"
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                aria-label="Select local AI model"
-              >
-                {availableModels.length > 0 ? (
-                  availableModels.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="qwen3:4b">qwen3:4b (Local)</option>
-                    <option value="llama3.2:3b">llama3.2:3b (Local)</option>
-                    <option value="mistral:7b">mistral:7b (Local)</option>
-                  </>
-                )}
-              </select>
+            {/* Active Provider & Model */}
+            <div className="model-selector-wrap" title="Active AI provider and model">
+              <span className="selector-label">ENGINE:</span>
+              <span className="active-provider-pill">{selectedProvider.toUpperCase()}</span>
+              {selectedProvider === "ollama" ? (
+                <select
+                  className="model-select-dropdown"
+                  value={selectedModel}
+                  onChange={(e) => setSelectedModel(e.target.value)}
+                  aria-label="Select local AI model"
+                >
+                  {availableModels.length > 0 ? (
+                    availableModels.map((m) => <option key={m} value={m}>{m}</option>)
+                  ) : (
+                    <>
+                      <option value="qwen3:4b">qwen3:4b (Local)</option>
+                      <option value="llama3.2:3b">llama3.2:3b (Local)</option>
+                      <option value="mistral:7b">mistral:7b (Local)</option>
+                    </>
+                  )}
+                </select>
+              ) : (
+                <span className="active-model-label">
+                  {selectedProvider === "openai" ? configuredAI.openaiModel : selectedProvider === "gemini" ? configuredAI.geminiModel : "offline-heuristic"}
+                </span>
+              )}
             </div>
 
             {/* Clear messages */}

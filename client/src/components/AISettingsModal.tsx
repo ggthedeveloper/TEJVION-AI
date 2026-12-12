@@ -83,7 +83,7 @@ export function AISettingsModal({ isOpen, onClose, onConfigSaved }: AISettingsMo
       openaiModel: "gpt-4o-mini",
       openaiVoice: "onyx",
       geminiKey: "",
-      geminiModel: "gemini-3.8-flash",
+      geminiModel: "gemini-3.5-flash-lite",
       ollamaModel: "qwen3:4b",
       ollamaBaseUrl: "http://127.0.0.1:11434",
       autoSpeak: true,
@@ -140,6 +140,7 @@ export function AISettingsModal({ isOpen, onClose, onConfigSaved }: AISettingsMo
         const data = await requestAIChat({
           provider: config.provider,
           model: config.provider === "openai" ? config.openaiModel : config.geminiModel,
+          apiKey: config.provider === "openai" ? config.openaiKey : config.geminiKey,
           prompt: "Respond with one short sentence: TEJVION AI online, all nominal.",
           userTitle: "Gaurav",
           persona: "jarvis",
@@ -463,8 +464,7 @@ export function AISettingsModal({ isOpen, onClose, onConfigSaved }: AISettingsMo
                   value={config.geminiModel}
                   onChange={(e) => setConfig((prev) => ({ ...prev, geminiModel: e.target.value }))}
                 >
-                  <option value="gemini-3.8-flash">gemini-3.8-flash (Instantaneous)</option>
-                  <option value="gemini-1.5-pro">gemini-1.5-pro (Deep reasoning)</option>
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast, efficient)</option>
                 </select>
               </div>
 

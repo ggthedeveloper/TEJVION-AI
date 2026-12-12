@@ -88,6 +88,7 @@ export async function fetchAvailableModels(): Promise<string[]> {
 export async function requestAIChat(input: {
   provider?: "ollama" | "openai" | "gemini";
   model?: string;
+  apiKey?: string;
   prompt: string;
   userTitle?: string;
   persona?: string;
@@ -114,6 +115,7 @@ export async function streamAIChat(
   input: {
     provider?: "ollama" | "openai" | "gemini";
     model?: string;
+    apiKey?: string;
     prompt: string;
     userTitle?: string;
     persona?: string;
@@ -123,6 +125,15 @@ export async function streamAIChat(
   signal?: AbortSignal
 ): Promise<void> {
   try {
+    if (input.provider === "openai" || input.provider === "gemini") {
+      callbacks.onStatus?.({ status: "thinking", message: `Connecting to ${input.provider.toUpperCase()}...` });
+      const data = await requestAIChat(input);
+      callbacks.onStatus?.({ status: "streaming", message: "Delivering response..." });
+      callbacks.onChunk?.(data.text);
+      callbacks.onDone?.({ fullText: data.text, provider: data.provider, model: data.model });
+      return;
+    }
+
     const response = await fetch(getApiUrl("/api/ai/chat/stream"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -82,10 +82,10 @@ export const VOICE_PROFILES: VoiceProfileConfig[] = [
     id: "edith",
     name: "EDITH",
     label: "EDITH-inspired",
-    personaTagline: "Precise, confident, concise, analytical female-presenting delivery",
+    personaTagline: "Casual, energetic, confident, concise female-presenting delivery",
     genderPreference: "female",
-    defaultRate: 1.05,
-    defaultPitch: 1.05,
+    defaultRate: 1.10,
+    defaultPitch: 1.06,
     samplePhrases: {
       en: "Diagnostic feed verified. Tactical and situational telemetry ready.",
       hi: "नैदानिक डेटा सत्यापित हुआ। रणनीतिक विश्लेषण तैयार है।",

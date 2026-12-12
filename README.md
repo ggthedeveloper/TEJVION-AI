@@ -28,7 +28,7 @@ A privacy-first, next-generation personal AI assistant and holographic command c
   - **Vision:** Philosophical, steady, measured timbre.
   - **Hinglish Best-Effort:** Multilingual recognition and colloquial assistance.
 - **Opt-in & Controlled Voice:** Microphone activation is strictly point-of-use (`Click to Speak`). Transcripts are editable before submission; no continuous listening or hidden background recordings.
-- **Wake Call & Greeting:** Responds to calls to "Tej" and addresses the user respectfully (`Sir`, `Gaurav`, `Bro`, `Bhai`).
+- **Wake Call & Greeting:** Responds to calls to "Tej" and addresses the user respectfully (`Sir`, `Gaurav`, `Bro`).
 
 ### 3. Interactive Hand Gesture Tracker
 - **Camera-Driven Computer Vision:** Canvas-based landmark tracking for real-time hand gesture recognition.

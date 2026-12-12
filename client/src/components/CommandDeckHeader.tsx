@@ -15,7 +15,7 @@ import {
   MenuIcon,
 } from "./Icons.js";
 
-export type UserHonorific = "Sir" | "Gaurav" | "Bro" | "Bhai";
+export type UserHonorific = "Sir" | "Gaurav" | "Bro";
 
 interface CommandDeckHeaderProps {
   onToggleWorkbench?: () => void;
@@ -94,7 +94,6 @@ export function CommandDeckHeader({
     if (hour < 12) timeGreeting = "Good morning";
     else if (hour < 17) timeGreeting = "Good afternoon";
 
-    if (userTitle === "Bhai") return `${timeGreeting}, Bhai`;
     if (userTitle === "Bro") return `${timeGreeting}, Bro`;
     if (userTitle === "Sir") return `${timeGreeting}, Sir`;
     return `${timeGreeting}, Gaurav`;
@@ -102,7 +101,7 @@ export function CommandDeckHeader({
 
   const handleTitleCycle = () => {
     mcuAudio.playHudChirp(2000);
-    const titles: UserHonorific[] = ["Gaurav", "Sir", "Bro", "Bhai"];
+    const titles: UserHonorific[] = ["Gaurav", "Sir", "Bro"];
     const nextIdx = (titles.indexOf(userTitle) + 1) % titles.length;
     onChangeUserTitle(titles[nextIdx]);
   };
@@ -144,7 +143,7 @@ export function CommandDeckHeader({
           type="button"
           className="header-title-pill"
           onClick={handleTitleCycle}
-          title="Click to cycle honorific address (Gaurav / Sir / Bro / Bhai)"
+          title="Click to cycle honorific address (Gaurav / Sir / Bro)"
         >
           <span className="title-greeting">{getGreeting()}</span>
         </button>
@@ -196,7 +195,7 @@ export function CommandDeckHeader({
       <div className="header-actions-cluster">
         {/* Voice Persona Switcher */}
         <div className="persona-segmented-control" title="Select Voice Persona">
-          {(["jarvis", "friday", "bhai"] as VoicePersona[]).map((p) => (
+          {(["jarvis", "friday", "edith"] as VoicePersona[]).map((p) => (
             <button
               key={p}
               type="button"
