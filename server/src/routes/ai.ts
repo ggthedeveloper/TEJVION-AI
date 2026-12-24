@@ -345,7 +345,7 @@ router.post("/chat/stream", async (req: Request<unknown, unknown, ChatBody>, res
     return;
   }
 
-  if (provider !== "ollama" && provider !== "openai") {
+  if (provider !== "ollama" && provider !== "openai" && provider !== "gemini") {
     res.status(400).json({
       error: `Streaming is not supported for provider '${provider}'.`,
       code: "INVALID_AI_PROVIDER",
@@ -540,6 +540,76 @@ router.post("/chat/stream", async (req: Request<unknown, unknown, ChatBody>, res
       }
 
       sendEvent("done", { fullText: fullContent, provider: "openai", model: model || "gpt-4o-mini" });
+      res.end();
+      return;
+    }
+
+    const geminiKey = secrets.geminiApiKey || process.env.GEMINI_API_KEY?.trim() || cleanText(req.body?.apiKey, 200);
+    if (provider === "gemini" && geminiKey) {
+      const targetModel = model === "gemini-3.5-flash-lite" ? model : "gemini-3.5-flash-lite";
+      const geminiContents = [
+        ...history.map((turn) => ({
+          role: turn.role === "assistant" ? "model" : "user",
+          parts: [{ text: turn.content }],
+        })),
+        { role: "user", parts: [{ text: prompt }] },
+      ];
+
+      const upstream = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:streamGenerateContent?alt=sse`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: geminiContents,
+            generationConfig: { temperature: 0.75, maxOutputTokens: 350 },
+          }),
+          signal: abortController.signal,
+        }
+      );
+
+      if (!upstream.ok || !upstream.body) {
+        sendEvent("error", { error: "Gemini stream request failed", code: "GEMINI_STREAM_ERROR" });
+        res.end();
+        return;
+      }
+
+      const reader = upstream.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let fullContent = "";
+      let buffer = "";
+
+      sendEvent("status", { status: "streaming", message: "Delivering Gemini response..." });
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data: ")) continue;
+          const payload = trimmed.slice(6);
+          try {
+            const parsed = JSON.parse(payload) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            };
+            const delta = parsed?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            if (delta) {
+              fullContent += delta;
+              sendEvent("chunk", { text: delta });
+            }
+          } catch {
+            // ignore partial SSE chunk
+          }
+        }
+      }
+
+      sendEvent("done", { fullText: fullContent, provider: "gemini", model: targetModel });
       res.end();
       return;
     }

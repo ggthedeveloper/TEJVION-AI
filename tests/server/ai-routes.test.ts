@@ -132,10 +132,40 @@ describe("AI Neural Core Routes (/api/ai)", () => {
   it("POST /api/ai/chat/stream rejects unsupported providers before opening SSE", async () => {
     const res = await request(app)
       .post("/api/ai/chat/stream")
-      .send({ provider: "gemini", prompt: "Hello" });
+      .send({ provider: "unknown-provider", prompt: "Hello" });
 
     expect(res.status).toBe(400);
     expect(res.body.code).toBe("INVALID_AI_PROVIDER");
     expect(res.headers["content-type"]).not.toContain("text/event-stream");
+  });
+
+  it("POST /api/ai/chat/stream streams SSE chunks when Gemini upstream succeeds", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    const encoder = new TextEncoder();
+    const ssePayload =
+      `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "Hello " }] } }] })}\n\n` +
+      `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "Gaurav" }] } }] })}\n\n`;
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode(ssePayload));
+          controller.close();
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const res = await request(app)
+      .post("/api/ai/chat/stream")
+      .send({ provider: "gemini", prompt: "Hi" });
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/event-stream");
+    expect(res.text).toContain("event: chunk");
+    expect(res.text).toContain("Hello ");
+    expect(res.text).toContain("Gaurav");
+    expect(res.text).toContain("event: done");
   });
 });
