@@ -9,6 +9,7 @@ import { productivityRouter } from "./routes/productivity.js";
 import { integrationsRouter } from "./routes/integrations.js";
 import { automationsRouter } from "./routes/automations.js";
 import { aiRouter } from "./routes/ai.js";
+import { macContextRouter } from "./routes/macContext.js";
 
 /**
  * Dedicated error class for CORS rejections to distinguish policy rejections
@@ -128,6 +129,7 @@ export function createApp(
   // Mount Safe Automation Workflow Router (Phase 6)
   app.use("/api/automations", automationsRouter);
   app.use("/api/ai", aiRouter);
+  app.use("/api/mac", macContextRouter);
 
   // Invoke optional custom route setup before 404 and error handlers
   if (setupRoutes) {

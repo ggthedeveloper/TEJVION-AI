@@ -1,5 +1,6 @@
 import React from "react";
 import { ActivityIcon, TrashIcon } from "./Icons.js";
+import type { MacContextResponse } from "../api.js";
 
 export interface ActivityEvent {
   id: string;
@@ -12,9 +13,16 @@ export interface ActivityEvent {
 interface AssistantActivityFeedProps {
   events: ActivityEvent[];
   onClearEvents?: () => void;
+  macContext?: MacContextResponse | null;
+  onSelectApp?: (appName: string) => void;
 }
 
-export function AssistantActivityFeed({ events, onClearEvents }: AssistantActivityFeedProps) {
+export function AssistantActivityFeed({
+  events,
+  onClearEvents,
+  macContext,
+  onSelectApp,
+}: AssistantActivityFeedProps) {
   const badgeColors: Record<ActivityEvent["type"], { bg: string; text: string; label: string }> = {
     chat: { bg: "rgba(56, 189, 248, 0.15)", text: "#38bdf8", label: "CHAT" },
     voice: { bg: "rgba(34, 197, 94, 0.15)", text: "#4ade80", label: "VOICE" },
@@ -33,6 +41,15 @@ export function AssistantActivityFeed({ events, onClearEvents }: AssistantActivi
           <h3 className="card-title">ACTIVITY MATRIX</h3>
         </div>
         <div className="header-right">
+          {macContext?.frontmostApp && (
+            <span
+              className="event-count-badge"
+              style={{ borderColor: "rgba(56, 189, 248, 0.45)", color: "#38bdf8" }}
+              title="Live frontmost macOS application"
+            >
+              MAC: {macContext.frontmostApp}
+            </span>
+          )}
           <span className="event-count-badge">{events.length} EVENTS</span>
           {events.length > 0 && onClearEvents && (
             <button
@@ -47,6 +64,48 @@ export function AssistantActivityFeed({ events, onClearEvents }: AssistantActivi
           )}
         </div>
       </div>
+
+      {macContext && macContext.runningApps.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "6px",
+            padding: "8px 12px",
+            borderBottom: "1px solid rgba(148, 163, 184, 0.14)",
+            alignItems: "center",
+          }}
+        >
+          <span style={{ fontSize: "10px", fontWeight: 700, letterSpacing: "0.08em", color: "#64748b" }}>
+            RUNNING APPS:
+          </span>
+          {macContext.runningApps.slice(0, 7).map((app) => (
+            <button
+              key={app}
+              type="button"
+              onClick={() => onSelectApp?.(app)}
+              style={{
+                fontSize: "11px",
+                padding: "2px 8px",
+                borderRadius: "4px",
+                border:
+                  app === macContext.frontmostApp
+                    ? "1px solid rgba(56, 189, 248, 0.6)"
+                    : "1px solid rgba(148, 163, 184, 0.25)",
+                background:
+                  app === macContext.frontmostApp
+                    ? "rgba(56, 189, 248, 0.15)"
+                    : "rgba(15, 23, 42, 0.55)",
+                color: app === macContext.frontmostApp ? "#38bdf8" : "#cbd5e1",
+                cursor: "pointer",
+              }}
+              title={`Focus or launch ${app}`}
+            >
+              {app}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="activity-events-list" role="list">
         {events.length === 0 ? (

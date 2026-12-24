@@ -6,7 +6,9 @@ import {
   confirmAction,
   cancelAction,
   fetchAIStatus,
+  fetchMacContext,
   type AIStatusResponse,
+  type MacContextResponse,
 } from "./api.js";
 import { VoicePanel } from "./components/VoicePanel.js";
 import { PermissionCenter } from "./components/PermissionCenter.js";
@@ -101,6 +103,8 @@ export function App() {
   const [healthData, setHealthData] = useState<HealthResponse | null>(null);
   const [backendHealthy, setBackendHealthy] = useState<boolean | null>(null);
   const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
+  const [macContext, setMacContext] = useState<MacContextResponse | null>(null);
+  const lastFrontmostRef = useRef<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
@@ -241,7 +245,34 @@ export function App() {
         setAiStatus(null);
       });
 
+    const syncMacContext = () => {
+      fetchMacContext()
+        .then((ctx) => {
+          setMacContext(ctx);
+          if (ctx.frontmostApp && ctx.frontmostApp !== lastFrontmostRef.current) {
+            const isFirst = lastFrontmostRef.current === null;
+            lastFrontmostRef.current = ctx.frontmostApp;
+            if (!isFirst) {
+              setActivityEvents((prev) => [
+                {
+                  id: `mac-${Date.now()}`,
+                  type: "system",
+                  title: `Active Mac App: ${ctx.frontmostApp}`,
+                  details: `${ctx.runningApps.length} running apps detected`,
+                  timestamp: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+                },
+                ...prev.slice(0, 29),
+              ]);
+            }
+          }
+        })
+        .catch(() => {});
+    };
+    syncMacContext();
+    const macTimer = window.setInterval(syncMacContext, 5000);
+
     return () => {
+      window.clearInterval(macTimer);
       recognizerRef.current?.abort();
       audioBridge.stop();
     };
@@ -1055,6 +1086,8 @@ export function App() {
                 <AssistantActivityFeed
                   events={activityEvents}
                   onClearEvents={() => setActivityEvents([])}
+                  macContext={macContext}
+                  onSelectApp={(appName) => handleLaunchApp(appName)}
                 />
               </div>
 

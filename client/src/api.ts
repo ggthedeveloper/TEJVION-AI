@@ -1076,3 +1076,27 @@ export async function cancelAutomation(
   return data;
 }
 
+export interface MacContextResponse {
+  platform: string;
+  frontmostApp: string | null;
+  runningApps: string[];
+  installedApps: string[];
+  timestamp: string;
+}
+
+/**
+ * Fetches live macOS desktop context (frontmost app, running GUI apps, installed apps).
+ */
+export async function fetchMacContext(): Promise<MacContextResponse> {
+  const response = await fetch(getApiUrl("/api/mac/context"), {
+    method: "GET",
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch Mac context: ${response.status}`);
+  }
+
+  return response.json();
+}
+
