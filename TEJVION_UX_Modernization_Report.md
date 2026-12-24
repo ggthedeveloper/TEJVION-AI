@@ -2,7 +2,7 @@
 
 **Document Date:** October 2026  
 **Project:** TEJVION (https://github.com/ggthedeveloper/TEJVION)  
-**Workspace:** `/Users/gg/Desktop/TEJVION`  
+**Workspace:** `./TEJVION`  
 **Architecture:** React 18, Vite 6, TypeScript 5.7, Node.js 22 LTS, Express 4, npm Workspaces  
 **Verification Status:** 37 Test Files, 393 Tests Passing (100%), 0 TypeScript Errors, 0 ESLint Warnings, Clean Production Build  
 
