@@ -5511,29 +5511,32 @@ a:hover, a:focus-visible {
 /* ========================================================= */
 .browser-permission-gate-card,
 .mac-permission-gate-card {
-  position: relative;
-  margin: 0.85rem auto;
-  max-width: 680px;
-  width: 100%;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  max-width: 620px;
+  width: calc(100vw - 32px);
   border-radius: 14px;
-  background: rgba(10, 16, 28, 0.94);
+  background: rgba(10, 16, 28, 0.97);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  box-shadow: 0 0 35px rgba(245, 158, 11, 0.18), 0 16px 36px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  box-shadow: 0 0 0 100vmax rgba(2, 6, 14, 0.68), 0 0 35px rgba(245, 158, 11, 0.24), 0 24px 60px rgba(0, 0, 0, 0.75);
   overflow: hidden;
-  animation: gateSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 40;
+  animation: gatePopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 9999;
 }
 
-@keyframes gateSlideDown {
+@keyframes gatePopIn {
   from {
     opacity: 0;
-    transform: translateY(-12px) scale(0.98);
+    transform: translate(-50%, -48%) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate(-50%, -50%) scale(1);
   }
 }
 
