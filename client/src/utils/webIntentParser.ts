@@ -76,6 +76,20 @@ const KNOWN_APP_KEYWORDS: Record<string, string> = {
   "activity monitor": "Activity Monitor",
   "disk utility": "Disk Utility",
   textedit: "TextEdit",
+  utm: "UTM",
+  chatgpt: "ChatGPT",
+  whatsapp: "WhatsApp",
+  canva: "Canva",
+  antigravity: "Antigravity",
+  goodnotes: "Goodnotes",
+  docker: "Docker",
+  cursor: "Cursor",
+  discord: "Discord",
+  obsidian: "Obsidian",
+  raycast: "Raycast",
+  iterm: "iTerm",
+  postman: "Postman",
+  figma: "Figma",
 };
 
 /**
@@ -151,8 +165,10 @@ export function parseActionIntent(input: string): ParsedActionIntent {
     }
   }
 
-  // Check explicit "open app <name>" or "launch app <name>"
-  const explicitAppMatch = cleaned.match(/^(?:open\s+app|launch\s+app|launch)\s+([a-zA-Z0-9\s._-]+)$/i);
+  // Check explicit "open app <name>", "launch app <name>", "open <name> app", or "launch <name>"
+  const explicitAppMatch =
+    cleaned.match(/^(?:open\s+app|launch\s+app|launch)\s+([a-zA-Z0-9\s._-]+)$/i) ||
+    cleaned.match(/^(?:open|launch)\s+([a-zA-Z0-9\s._-]+?)\s+app$/i);
   if (explicitAppMatch && explicitAppMatch[1]) {
     const target = explicitAppMatch[1].trim();
     const canonicalName = KNOWN_APP_KEYWORDS[target.toLowerCase()] || target;

@@ -40,6 +40,20 @@ const KNOWN_MAC_APPS: Record<string, string> = {
   "activity monitor": "Activity Monitor",
   "disk utility": "Disk Utility",
   textedit: "TextEdit",
+  utm: "UTM",
+  chatgpt: "ChatGPT",
+  whatsapp: "WhatsApp",
+  canva: "Canva",
+  antigravity: "Antigravity",
+  goodnotes: "Goodnotes",
+  docker: "Docker",
+  cursor: "Cursor",
+  discord: "Discord",
+  obsidian: "Obsidian",
+  raycast: "Raycast",
+  iterm: "iTerm",
+  postman: "Postman",
+  figma: "Figma",
 };
 
 /**
@@ -62,9 +76,29 @@ export function sanitizeMacAppName(raw: string): { valid: boolean; appName?: str
   }
 
   const lower = trimmed.toLowerCase();
-  const canonicalName = KNOWN_MAC_APPS[lower] || trimmed;
+  let canonicalName = KNOWN_MAC_APPS[lower];
 
-  return { valid: true, appName: canonicalName };
+  // Fallback: match installed .app bundle in /Applications or ~/Applications case-insensitively
+  if (!canonicalName) {
+    const appDirs = ["/Applications", path.join(os.homedir(), "Applications")];
+    for (const dir of appDirs) {
+      try {
+        if (!fs.existsSync(dir)) continue;
+        const entries = fs.readdirSync(dir);
+        const match = entries.find(
+          (e) => e.toLowerCase().endsWith(".app") && e.slice(0, -4).toLowerCase() === lower
+        );
+        if (match) {
+          canonicalName = match.slice(0, -4);
+          break;
+        }
+      } catch {
+        // ignore unreadable directories
+      }
+    }
+  }
+
+  return { valid: true, appName: canonicalName || trimmed };
 }
 
 /**
