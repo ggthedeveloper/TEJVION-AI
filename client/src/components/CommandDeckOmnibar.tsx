@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   MicIcon,
   ArrowRightIcon,
@@ -33,6 +33,18 @@ export function CommandDeckOmnibar({
   isContinuous = false,
 }: CommandDeckOmnibarProps) {
   const [prompt, setPrompt] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,9 +111,10 @@ export function CommandDeckOmnibar({
         {/* Omnibar Input */}
         <div className="omnibar-input-container">
           <input
+            ref={inputRef}
             type="text"
             className="omnibar-input-field"
-            placeholder="Tell me, how can I help you today?"
+            placeholder="Tell me, how can I help you today? (⌘K)"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             aria-label="Ask TEJVION AI"
@@ -134,7 +147,7 @@ export function CommandDeckOmnibar({
             </button>
           ) : (
             <span className="omnibar-shortcut-hint" aria-hidden="true">
-              <kbd className="cmd-kbd">↵</kbd>
+              <kbd className="cmd-kbd">⌘K</kbd>
             </span>
           )}
         </div>
